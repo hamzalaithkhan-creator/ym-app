@@ -1,11 +1,3 @@
-import {
-  MessageCircle,
-  ClipboardList,
-  FileText,
-  Video,
-} from 'lucide-react'
-import type { LucideIcon } from 'lucide-react'
-
 export type FinanceLink = {
   title: string
   url: string
@@ -15,15 +7,7 @@ export type FinanceLink = {
 export type FinanceSection = {
   id: string
   name: string
-  icon: LucideIcon
   items: FinanceLink[]
-}
-
-export const FINANCE_DEPARTMENT = {
-  title: 'YM Finance',
-  subtitle: 'Office of Finance · Central. Streamlined. Efficient.',
-  cfo: 'Shaheer Iqbal (2025–2027)',
-  nationalShuraRep: 'Imaad Khan',
 }
 
 export const FINANCE_FORM_ID = '233184710128148'
@@ -32,7 +16,6 @@ export const FINANCE_SECTIONS: FinanceSection[] = [
   {
     id: 'contact',
     name: 'Contact Finance',
-    icon: MessageCircle,
     items: [
       {
         title: 'Message Shaheer on WhatsApp',
@@ -49,7 +32,6 @@ export const FINANCE_SECTIONS: FinanceSection[] = [
   {
     id: 'additional-forms',
     name: 'Additional Forms',
-    icon: ClipboardList,
     items: [
       {
         title: 'Forgot an Attachment? Submit here',
@@ -64,7 +46,6 @@ export const FINANCE_SECTIONS: FinanceSection[] = [
   {
     id: 'rules-policies',
     name: 'Rules & Policies',
-    icon: FileText,
     items: [
       {
         title: 'Finance Governing Rules',
@@ -81,7 +62,6 @@ export const FINANCE_SECTIONS: FinanceSection[] = [
   {
     id: 'town-hall',
     name: 'Finance Town Hall',
-    icon: Video,
     items: [
       {
         title: 'Most Recent Finance Town Hall',
