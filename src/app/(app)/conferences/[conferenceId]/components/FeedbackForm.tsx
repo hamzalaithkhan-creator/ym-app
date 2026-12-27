@@ -43,9 +43,9 @@ export function FeedbackForm({ existing, pending, onSubmit }: Props) {
   return (
     <div className="space-y-5">
       <div>
-        <label className="text-sm font-medium mb-3 block">How was it?</label>
+        <p className="mb-2 font-semibold">How was it?</p>
         <div
-          className="flex gap-2"
+          className="-ml-2 flex gap-1"
           onMouseLeave={() => previewActive && setHover(0)}
         >
           {[1, 2, 3, 4, 5].map((n) => {
@@ -60,16 +60,13 @@ export function FeedbackForm({ existing, pending, onSubmit }: Props) {
                 aria-label={`${n} star${n > 1 ? 's' : ''}`}
                 aria-pressed={rating === n}
                 className={cn(
-                  'h-11 w-11 rounded-md flex items-center justify-center transition-colors disabled:opacity-50',
-                  filled
-                    ? 'border border-primary bg-primary text-primary-foreground'
-                    : 'border border-input bg-background text-muted-foreground hover:bg-accent'
+                  'flex h-12 w-12 items-center justify-center transition-[color,transform] duration-150 active:scale-90',
+                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  'disabled:opacity-50',
+                  filled ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
                 )}
               >
-                <Star
-                  className="w-5 h-5"
-                  fill={filled ? 'currentColor' : 'none'}
-                />
+                <Star className="h-8 w-8" fill={filled ? 'currentColor' : 'none'} />
               </button>
             )
           })}
@@ -78,7 +75,7 @@ export function FeedbackForm({ existing, pending, onSubmit }: Props) {
       <div>
         <label
           htmlFor="feedback-comment"
-          className="text-sm font-medium mb-2 block"
+          className="mb-2 block text-sm font-semibold"
         >
           Comment{' '}
           <span className="text-muted-foreground font-normal">(optional)</span>
@@ -94,17 +91,16 @@ export function FeedbackForm({ existing, pending, onSubmit }: Props) {
         />
       </div>
       <Button
-        className="w-full"
+        size="lg"
+        className="w-full justify-start"
         disabled={!canSubmit}
         onClick={() => onSubmit(rating, comment)}
       >
         {pending
-          ? isEdit
-            ? 'Updating…'
-            : 'Submitting…'
+          ? 'Saving'
           : isEdit
-          ? 'Update feedback'
-          : 'Submit feedback'}
+          ? 'Save my rating'
+          : 'Send my rating'}
       </Button>
     </div>
   )

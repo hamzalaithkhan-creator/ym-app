@@ -249,7 +249,7 @@ function ViewMode({
   return (
     <div className="flex flex-col h-full">
       <header className="p-6 pb-4 border-b space-y-2">
-        <div className="text-xs uppercase tracking-widest text-primary font-medium">
+        <div className="text-sm font-semibold text-primary">
           {session.is_break ? (
             <span className="inline-flex items-center gap-1">
               <Coffee className="w-3 h-3" />
@@ -259,7 +259,7 @@ function ViewMode({
             'Session'
           )}
         </div>
-        <h2 className="text-xl font-semibold tracking-tight">{session.title}</h2>
+        <h2 className="text-[22px] font-bold leading-tight tracking-tight">{session.title}</h2>
         <p className="text-sm text-muted-foreground">
           {format(parseISO(startWall.date), 'EEEE, MMMM d')} ·{' '}
           {formatTime(startWall.time)} – {formatTime(endWall.time)}
@@ -985,7 +985,7 @@ function DeleteMode({
   return (
     <div className="flex flex-col h-full">
       <header className="p-6 pb-4 border-b">
-        <div className="text-xs uppercase tracking-widest text-destructive font-medium mb-2">
+        <div className="text-sm font-semibold text-destructive mb-2">
           Confirm delete
         </div>
         <h2 className="text-lg font-semibold tracking-tight">
@@ -1056,7 +1056,7 @@ function ModeToggle({
   onToggle: () => void
 }) {
   return (
-    <div className="rounded-lg border bg-muted/40 p-3 flex items-center gap-3">
+    <div className="border bg-muted/40 p-3 flex items-center gap-3">
       <div className="rounded-full bg-muted p-2">
         {isBreak ? (
           <Coffee className="w-4 h-4 text-muted-foreground" />
@@ -1090,7 +1090,7 @@ function Stat({
 }) {
   return (
     <div>
-      <div className="text-xs text-muted-foreground uppercase tracking-wider">
+      <div className="text-xs text-muted-foreground">
         {label}
       </div>
       <div className="text-lg font-semibold tabular-nums mt-0.5">
