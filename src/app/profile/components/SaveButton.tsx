@@ -11,7 +11,7 @@ interface SaveButtonProps {
 
 /**
  * Profile-specific save button wrapper.
- * Uses the reusable FloatingSaveBar component.
+ * Uses the shared save controller in its floating presentation.
  */
 export function SaveButton({
   hasChanges,
