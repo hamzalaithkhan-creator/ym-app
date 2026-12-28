@@ -16,20 +16,25 @@ export const resolveAdminContext = cache(async (): Promise<
 
   // is_event_admin() function is the single source of truth — same one RLS
   // policies use, so what we check here matches what the DB will allow.
-  const { data: adminFlag } = await supabase.rpc('is_event_admin', {
+  const { data: adminFlag, error } = await supabase.rpc('is_event_admin', {
     p_user_id: userRow.id,
   })
+  // A failed check is not an answer. Stop here, so the error screen shows and
+  // an admin is never told "you do not have access" because of a bad connection.
+  if (error) throw new Error(`Admin check failed: ${error.message}`)
   if (!adminFlag) {
     return { isAdmin: false, userId: userRow.id, reason: 'not-admin' }
   }
   return { isAdmin: true, userId: userRow.id }
 })
 
-// Convenience: redirect non-admins to /home. Pages call this before any other
+// Convenience: redirect non-admins away. Pages call this before any other
 // data fetch so we never leak data to a non-admin even if RLS hadn't caught it.
+// A signed-in member who is not an admin gets the "no access" screen, so the
+// app says why the page did not open. All other cases go to /home, as before.
 export async function requireAdmin(): Promise<string> {
   const ctx = await resolveAdminContext()
-  if (!ctx.isAdmin) redirect('/home/')
+  if (!ctx.isAdmin) redirect(ctx.reason === 'not-admin' ? '/no-access/' : '/home/')
   return ctx.userId
 }
 

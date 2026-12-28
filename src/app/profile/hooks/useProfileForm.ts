@@ -20,6 +20,8 @@ export interface ProfileFormState extends OnboardingData {
   avatarUrl?: string
 }
 
+export type EntryListKey = 'ymRoles' | 'ymProjects' | 'education'
+
 interface UseProfileFormReturn {
   formData: ProfileFormState
   originalData: ProfileFormState
@@ -38,8 +40,11 @@ interface UseProfileFormReturn {
   addEducation: () => void
   removeEducation: (index: number) => void
   toggleSkill: (skillId: string) => void
+  /** Puts one entry back as it was saved, or removes it if it was never saved. */
+  revertEntry: (list: EntryListKey, id: string) => void
   resetForm: () => void
-  saveForm: () => Promise<{ success: boolean; error?: string }>
+  /** Saves the form. With `next`, saves that data and makes it the form. */
+  saveForm: (next?: ProfileFormState) => Promise<{ success: boolean; error?: string }>
   setInitialData: (data: ProfileFormState) => void
 }
 
@@ -191,6 +196,17 @@ export function useProfileForm(initialData: ProfileFormState): UseProfileFormRet
     })
   }, [])
 
+  const revertEntry = useCallback((list: EntryListKey, id: string) => {
+    setFormData(prev => {
+      const saved = ((originalData[list] ?? []) as { id: string }[]).find(e => e.id === id)
+      const current = (prev[list] ?? []) as { id: string }[]
+      return {
+        ...prev,
+        [list]: saved ? current.map(e => (e.id === id ? saved : e)) : current.filter(e => e.id !== id),
+      }
+    })
+  }, [originalData])
+
   const resetForm = useCallback(() => {
     setFormData(originalData)
   }, [originalData])
@@ -200,17 +216,19 @@ export function useProfileForm(initialData: ProfileFormState): UseProfileFormRet
     setFormData(data)
   }, [])
 
-  const saveForm = useCallback(async (): Promise<{ success: boolean; error?: string }> => {
+  const saveForm = useCallback(async (next?: ProfileFormState): Promise<{ success: boolean; error?: string }> => {
+    const data = next ?? formData
     setIsSaving(true)
     setSaveError(null)
 
-    const result = await saveProfile(formData)
+    const result = await saveProfile(data)
 
     setIsSaving(false)
 
     if (result.success) {
       // After successful save, update originalData so hasChanges becomes false
-      setOriginalData(formData)
+      setOriginalData(data)
+      if (next) setFormData(next)
       return { success: true }
     } else {
       setSaveError(toUserMessage(result.error, { action: 'save your profile' }))
@@ -236,6 +254,7 @@ export function useProfileForm(initialData: ProfileFormState): UseProfileFormRet
     addEducation,
     removeEducation,
     toggleSkill,
+    revertEntry,
     resetForm,
     saveForm,
     setInitialData,

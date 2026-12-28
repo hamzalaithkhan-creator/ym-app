@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { User } from '@supabase/supabase-js'
 import { usePostHog } from 'posthog-js/react'
 import { createClient } from '@/lib/supabase/client'
@@ -12,6 +12,13 @@ import { signOut as serverSignOut } from '@/app/auth/actions'
 interface AuthContextType {
   user: User | null
   loading: boolean
+  /**
+   * True when a signed-in member lost the session without asking to log out:
+   * the session expired or was revoked, and the browser could not renew it.
+   * A log out in a different tab is NOT detected here, because log out runs
+   * on the server and the browser client gets no event for it.
+   */
+  sessionEnded: boolean
   signOut: () => Promise<void>
 }
 
@@ -20,6 +27,10 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined)
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
+  const [sessionEnded, setSessionEnded] = useState(false)
+  // Refs, so the auth listener reads the latest value without a new subscription.
+  const hadUserRef = useRef(false)
+  const signingOutRef = useRef(false)
   const posthog = usePostHog()
 
   useEffect(() => {
@@ -44,6 +55,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       } else {
         if (user) {
           posthog?.identify(user.id, { email: user.email ?? undefined })
+          hadUserRef.current = true
         }
         setUser(user ?? null)
       }
@@ -51,7 +63,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     })
 
     // Listen for changes on auth state (sign in, sign out, etc.)
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       const user = session?.user
 
       // Validate domain for new sessions
@@ -66,8 +78,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       } else {
         if (user) {
           posthog?.identify(user.id, { email: user.email ?? undefined })
+          hadUserRef.current = true
+          setSessionEnded(false)
         } else {
           posthog?.reset()
+          // A sign-out that the member did not start on this page.
+          if (event === 'SIGNED_OUT' && hadUserRef.current && !signingOutRef.current) {
+            setSessionEnded(true)
+          }
         }
         setUser(user ?? null)
       }
@@ -78,12 +96,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [posthog])
 
   const signOut = async () => {
+    signingOutRef.current = true
     posthog?.reset()
-    await serverSignOut()
+    try {
+      await serverSignOut()
+    } catch (error) {
+      // A redirect from the server action also arrives here, after the server
+      // cleared the session. Clear the flag in both cases.
+      signingOutRef.current = false
+      throw error
+    }
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, signOut }}>
+    <AuthContext.Provider value={{ user, loading, sessionEnded, signOut }}>
       {children}
     </AuthContext.Provider>
   )

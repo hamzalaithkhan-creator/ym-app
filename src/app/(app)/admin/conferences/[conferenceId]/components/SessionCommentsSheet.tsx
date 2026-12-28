@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { MessageSquare, Star } from 'lucide-react'
+import { Star } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { useBottomSheetDragToDismiss } from '@/hooks/use-bottom-sheet-drag'
@@ -14,6 +14,8 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
+import { Icon } from '@/components/ui/icon'
+import { StateMessage } from '@/components/ui/state-message'
 import { decomposeTzIso } from '../../lib/datetime'
 import type { AdminSession } from '../../types'
 
@@ -39,6 +41,8 @@ export function SessionCommentsSheet({ session, timezone, onClose }: Props) {
   const isMobile = useIsMobile()
   const [comments, setComments] = useState<CommentRow[] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // Counts up to load the feedback again after a failed load.
+  const [reloadKey, setReloadKey] = useState(0)
 
   const { sheetRef, dragHandleProps } = useBottomSheetDragToDismiss({
     onDismiss: onClose,
@@ -57,7 +61,7 @@ export function SessionCommentsSheet({ session, timezone, onClose }: Props) {
     return () => {
       cancelled = true
     }
-  }, [session])
+  }, [session, reloadKey])
 
   // Keep rendering the last session through the close animation instead of
   // swapping to an empty right-side placeholder mid-close (#57).
@@ -85,16 +89,13 @@ export function SessionCommentsSheet({ session, timezone, onClose }: Props) {
             {...dragHandleProps}
             aria-hidden="true"
           >
-            <div className="h-1 w-10 rounded-full bg-border" />
+            <div className="h-1 w-10 bg-border" />
           </div>
         )}
 
-        <SheetHeader className="p-6 border-b text-left space-y-2">
-          <div className="text-sm font-semibold text-primary">
-            Feedback
-          </div>
-          <SheetTitle className="text-[22px] font-bold leading-tight tracking-tight pr-8">
-            {shown.title}
+        <SheetHeader className="space-y-1 border-b p-6 text-left">
+          <SheetTitle className="pr-8 text-[22px] font-bold leading-tight tracking-tight">
+            Feedback for {shown.title}
           </SheetTitle>
           <p className="text-sm text-muted-foreground">
             {formatDateLabel(startWall.date)} · {formatTime(startWall.time)}
@@ -104,7 +105,7 @@ export function SessionCommentsSheet({ session, timezone, onClose }: Props) {
 
         <div className="flex-1 overflow-y-auto">
           {error ? (
-            <ErrorState message={error} />
+            <ErrorState message={error} onRetry={() => setReloadKey((k) => k + 1)} />
           ) : comments === null ? (
             <LoadingState />
           ) : comments.length === 0 ? (
@@ -124,24 +125,23 @@ export function SessionCommentsSheet({ session, timezone, onClose }: Props) {
 
 function CommentRowView({ comment }: { comment: CommentRow }) {
   return (
-    <li className="px-6 py-4 space-y-2">
+    <li className="space-y-2 px-6 py-4">
       <div className="flex items-center gap-3">
-        <RatingStars rating={comment.rating} />
-        <span className="text-xs text-muted-foreground">·</span>
-        <div className="text-sm font-medium truncate flex-1 min-w-0">
+        <div className="min-w-0 flex-1 truncate font-medium">
           {comment.authorName}
         </div>
-        <div className="text-xs text-muted-foreground tabular-nums shrink-0">
+        <RatingStars rating={comment.rating} />
+        <div className="shrink-0 text-sm tabular-nums text-muted-foreground">
           {formatRelativeDate(comment.createdAt)}
         </div>
       </div>
       {comment.comment ? (
-        <p className="text-sm text-foreground/90 leading-relaxed whitespace-pre-wrap">
+        <p className="whitespace-pre-wrap leading-relaxed">
           {comment.comment}
         </p>
       ) : (
-        <p className="text-xs text-muted-foreground italic">
-          Rating only — no comment.
+        <p className="text-sm text-muted-foreground">
+          Rating only, no comment.
         </p>
       )}
     </li>
@@ -151,18 +151,18 @@ function CommentRowView({ comment }: { comment: CommentRow }) {
 function RatingStars({ rating }: { rating: number }) {
   return (
     <div
-      className="flex items-center gap-0.5"
+      role="img"
+      className="flex shrink-0 items-center gap-0.5"
       aria-label={`${rating} out of 5 stars`}
     >
       {[1, 2, 3, 4, 5].map((n) => (
-        <Star
+        <Icon
           key={n}
-          className={cn(
-            'w-3.5 h-3.5',
-            n <= rating
-              ? 'fill-primary text-primary'
-              : 'text-muted-foreground/30'
-          )}
+          icon={Star}
+          size="sm"
+          className={
+            n <= rating ? 'fill-primary text-primary' : 'text-border'
+          }
         />
       ))}
     </div>
@@ -171,32 +171,28 @@ function RatingStars({ rating }: { rating: number }) {
 
 function LoadingState() {
   return (
-    <div className="px-6 py-12 text-center text-sm text-muted-foreground">
-      Loading feedback…
-    </div>
+    <p role="status" className="px-6 py-6 text-muted-foreground">
+      Loading feedback
+    </p>
   )
 }
 
-function ErrorState({ message }: { message: string }) {
+function ErrorState({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
-    <div className="px-6 py-12 text-center">
-      <p className="text-sm text-destructive">{message}</p>
+    <div className="px-6 py-6">
+      <StateMessage kind="error" title="The feedback did not load" action={{ label: 'Try again', onClick: onRetry }}>
+        {message}
+      </StateMessage>
     </div>
   )
 }
 
 function EmptyState() {
   return (
-    <div className="max-w-xs mx-auto py-12 text-center px-6">
-      <div className="mx-auto rounded-full bg-muted/50 p-4 w-fit mb-4">
-        <MessageSquare className="w-6 h-6 text-muted-foreground" />
-      </div>
-      <h3 className="text-sm font-semibold tracking-tight mb-1">
-        No responses yet
-      </h3>
-      <p className="text-xs text-muted-foreground leading-relaxed">
-        Once attendees rate this session, their feedback shows up here.
-      </p>
+    <div className="px-6 py-6">
+      <StateMessage title="No responses yet">
+        After attendees rate this session, their feedback shows here.
+      </StateMessage>
     </div>
   )
 }

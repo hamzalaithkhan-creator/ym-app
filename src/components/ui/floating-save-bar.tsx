@@ -1,8 +1,10 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Save, Loader2, Check, AlertCircle } from 'lucide-react'
+import { Save, Loader2, Check } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Icon } from '@/components/ui/icon'
+import { SquareAlert } from '@/components/ui/square-alert'
 import { cn } from '@/lib/utils'
 
 interface FloatingSaveBarProps {
@@ -20,6 +22,8 @@ interface FloatingSaveBarProps {
   errorMessage?: string
   /** Duration to show a successful save confirmation in ms (default: 2000) */
   successDuration?: number
+  /** When set, the form cannot be saved yet. The bar shows this text and Save is off. */
+  blockedReason?: string
   /** Full-width form footer or the existing floating presentation. */
   presentation?: 'floating' | 'footer'
   /** Additional class names */
@@ -55,6 +59,7 @@ export function FloatingSaveBar({
   errorMessage = "Couldn't save",
   successDuration = 2000,
   presentation = 'floating',
+  blockedReason,
   className,
 }: FloatingSaveBarProps) {
   const [isSaving, setIsSaving] = useState(false)
@@ -75,7 +80,7 @@ export function FloatingSaveBar({
   }, [])
 
   const handleSave = async () => {
-    if (savingRef.current) return
+    if (savingRef.current || blockedReason) return
     savingRef.current = true
     if (successTimer.current) clearTimeout(successTimer.current)
     setShowSuccess(false)
@@ -105,10 +110,12 @@ export function FloatingSaveBar({
   return (
     <div
       className={cn(
-        'z-50 animate-in fade-in slide-in-from-bottom-4 duration-200',
+        'z-50',
+        // The outer box only places the bar. The motion is on the inner box, so
+        // it does not fight the transform that centres the bar.
         presentation === 'footer'
           ? 'sticky bottom-0 w-full border-t bg-card px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]'
-          : 'fixed bottom-6 left-1/2 -translate-x-1/2 max-w-[calc(100vw-2rem)]',
+          : 'pointer-events-none fixed inset-x-0 bottom-6 flex justify-center px-4',
         className
       )}
     >
@@ -116,18 +123,18 @@ export function FloatingSaveBar({
         'flex items-center',
         presentation === 'footer'
           ? 'mx-auto min-h-11 max-w-2xl justify-between gap-3'
-          : 'gap-2 rounded-full border bg-background/95 px-3 py-2 shadow-lg backdrop-blur-sm sm:gap-3 sm:px-4'
+          : 'save-bar-in pointer-events-auto max-w-full gap-2 border border-foreground/15 bg-card py-2 pl-4 pr-2 shadow-[0_10px_30px_-6px_oklch(var(--foreground)/0.35)] sm:gap-3'
       )}>
         {showSuccess ? (
           <>
-            <Check className="h-4 w-4 text-success shrink-0" aria-hidden="true" />
+            <Icon icon={Check} size="sm" className="text-success" />
             <span role="status" className={cn('text-sm font-medium text-success', floating && 'whitespace-nowrap')}>
               {successMessage}
             </span>
           </>
         ) : showError ? (
           <>
-            <AlertCircle className="h-4 w-4 text-destructive shrink-0" aria-hidden="true" />
+            <Icon icon={SquareAlert} size="sm" className="text-destructive" />
             <span role="alert" className={cn('text-sm font-medium text-destructive', floating ? 'whitespace-nowrap' : 'min-w-0 flex-1')}>
               {errorMessage}
             </span>
@@ -136,31 +143,38 @@ export function FloatingSaveBar({
               disabled={isSaving}
               size="sm"
               variant="destructive"
-              className={cn('shrink-0', floating ? 'rounded-full px-3 sm:px-4' : 'min-h-11 rounded-md px-4')}
+              className={cn('shrink-0', floating ? 'min-h-11 px-3 sm:px-4' : 'min-h-11 px-4')}
             >
               Retry
             </Button>
           </>
         ) : (
           <>
-            <span role="status" className={cn('text-sm text-muted-foreground', floating ? 'whitespace-nowrap' : 'min-w-0 flex-1')}>
-              {isSaving ? 'Saving changes…' : changeText}
+            <span
+              role="status"
+              className={cn(
+                'text-sm',
+                blockedReason ? 'font-medium text-foreground' : 'text-muted-foreground',
+                floating ? (blockedReason ? 'min-w-0' : 'whitespace-nowrap') : 'min-w-0 flex-1',
+              )}
+            >
+              {isSaving ? 'Saving changes…' : blockedReason ?? changeText}
             </span>
             <Button
               onClick={handleSave}
-              disabled={isSaving}
+              disabled={isSaving || Boolean(blockedReason)}
               size="sm"
               aria-label={isSaving ? 'Saving…' : saveLabel}
-              className={cn('shrink-0', floating ? 'rounded-full px-3 sm:px-4' : 'min-h-11 rounded-md px-4')}
+              className={cn('shrink-0', floating ? 'min-h-11 px-3 sm:px-4' : 'min-h-11 px-4')}
             >
               {isSaving ? (
                 <>
-                  <Loader2 className="h-4 w-4 sm:mr-2 animate-spin" aria-hidden="true" />
+                  <Icon icon={Loader2} size="sm" className="animate-spin" />
                   <span className={cn(floating && 'hidden sm:inline')}>Saving…</span>
                 </>
               ) : (
                 <>
-                  <Save className="h-4 w-4 sm:mr-2" aria-hidden="true" />
+                  <Icon icon={Save} size="sm" />
                   <span className={cn(floating && 'hidden sm:inline')}>{saveLabel}</span>
                 </>
               )}

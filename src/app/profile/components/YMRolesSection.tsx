@@ -1,8 +1,10 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
-import { UserX, Loader2 } from 'lucide-react'
+import { useState, useEffect } from 'react'
+import { PageSection } from '@/components/layout/page-header'
 import { Label } from '@/components/ui/label'
+import { Skeleton } from '@/components/ui/skeleton'
+import { StateMessage } from '@/components/ui/state-message'
 import { TagChipSelector } from '@/components/tag-chip-selector'
 import {
   CONTRIBUTION_TAGS,
@@ -16,12 +18,14 @@ import {
   type ComboboxValue,
 } from '@/components/searchable-combobox'
 import { DateRangeInput } from '@/components/date-range-input'
+import { DetailRow, DetailRows } from './DetailRows'
 import { ExpandableCard, ExpandableCardList } from './ExpandableCard'
 import { useProfileMode } from '@/contexts/ProfileModeContext'
 import type { YMRoleEntry } from '@/contexts/OnboardingContext'
 import { fetchAllUsersForSelection } from '@/lib/supabase/queries/users'
 import { fetchRoleTypes } from '@/lib/supabase/queries/roles'
-import { roleValid, isSystemRole } from '@/lib/profile-completion'
+import { roleValid, roleSavable, roleSaveHint, isSystemRole, dateOrderError } from '@/lib/profile-completion'
+import { useEntryEditing, type EntrySave } from './useEntryEditing'
 
 function getRoleTitle(role: YMRoleEntry, roleOptions: ComboboxOption[]): string {
   if (role.roleTypeName) {
@@ -34,7 +38,7 @@ function getRoleTitle(role: YMRoleEntry, roleOptions: ComboboxOption[]): string 
   if (role.roleTypeCustom) {
     return role.roleTypeCustom
   }
-  return 'New Role'
+  return 'New role'
 }
 
 function getRoleSubtitle(role: YMRoleEntry): string {
@@ -65,6 +69,9 @@ interface YMRolesSectionProps {
   onRemoveRole: (index: number) => void
   /** When true, reveal the required-field error on any entry missing its role. */
   showErrors?: boolean
+  /** With it, each entry has its own Save and Cancel, and saves on its own. */
+  entrySave?: EntrySave<YMRoleEntry>
+  onEditingChange?: (editing: boolean) => void
 }
 
 export function YMRolesSection({
@@ -73,9 +80,17 @@ export function YMRolesSection({
   onAddRole,
   onRemoveRole,
   showErrors = false,
+  entrySave,
+  onEditingChange,
 }: YMRolesSectionProps) {
   const { isEditable } = useProfileMode()
-  const [expandedId, setExpandedId] = useState<string | null>(null)
+  const { setExpandedId, add, cardProps, hasDraft, addButtonId } = useEntryEditing({
+    entries: roles,
+    hasMainField: roleValid,
+    canSave: roleSavable,
+    entrySave,
+    onEditingChange,
+  })
 
   // When errors are revealed, open the first incomplete entry so the error is
   // visible (and, as entries get fixed, jump to the next one).
@@ -83,14 +98,8 @@ export function YMRolesSection({
     if (!showErrors) return
     const firstInvalid = roles.find((r) => !roleValid(r))
     if (firstInvalid) setExpandedId(firstInvalid.id)
-  }, [showErrors, roles])
+  }, [showErrors, roles, setExpandedId])
 
-  // Expand a newly-added entry so it's ready to fill (not collapsed).
-  const prevCount = useRef(roles.length)
-  useEffect(() => {
-    if (roles.length > prevCount.current) setExpandedId(roles[roles.length - 1].id)
-    prevCount.current = roles.length
-  }, [roles])
   const [optionsLoaded, setOptionsLoaded] = useState(!isEditable)
   const [roleOptions, setRoleOptions] = useState<ComboboxOption[]>([])
   const [amirOptions, setAmirOptions] = useState<ComboboxOption[]>([])
@@ -178,39 +187,34 @@ export function YMRolesSection({
     .map((role, index) => ({ role, index }))
     .filter(({ role }) => !isSystemRole(role))
 
-  const emptyState = (
-    <div className="flex flex-col items-center justify-center py-8 text-center rounded-lg border border-dashed">
-      <UserX className="h-10 w-10 text-muted-foreground/50 mb-3" />
-      <p className="text-sm text-muted-foreground">No roles added yet</p>
-    </div>
-  )
+  const emptyState = <StateMessage title="No roles added yet" />
 
   if (!optionsLoaded) {
     return (
-      <section className="space-y-5">
-        <div>
-          <h2 className="text-[22px] font-bold leading-tight tracking-tight text-foreground">YM Roles</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Your positions and responsibilities in the organization
-          </p>
+      <PageSection title="YM roles" description="Your positions and responsibilities in the organization">
+        <div className="space-y-3 border-y py-4" role="status" aria-label="Loading your roles">
+          <Skeleton className="h-5 w-48" />
+          <Skeleton className="h-4 w-32" />
         </div>
-        <div className="flex justify-center py-8">
-          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-        </div>
-      </section>
+      </PageSection>
     )
   }
 
   return (
     <ExpandableCardList
-      title="YM Roles"
+      title="YM roles"
       description={isEditable ? "Your positions and responsibilities in the organization" : "Positions and responsibilities in the organization"}
-      addLabel={isEditable ? "Add another role" : undefined}
-      onAdd={isEditable ? onAddRole : undefined}
+      addLabel={isEditable ? (visibleRoles.length ? "Add another role" : "Add a role") : undefined}
+      addButtonId={addButtonId}
+      onAdd={isEditable && !hasDraft ? () => add(onAddRole) : undefined}
       emptyState={!isEditable ? emptyState : undefined}
     >
       {visibleRoles.map(({ role, index }) => {
         const canEdit = isEditable
+        // A member keeps one role or more: the last valid role has no Remove.
+        const canRemove = visibleRoles.length > 1 || !roleValid(role)
+        const { onRemoveSaved, ...cardRest } = cardProps(role)
+        const card = { ...cardRest, ...(canRemove && onRemoveSaved ? { onRemoveSaved } : {}) }
 
         return (
         <ExpandableCard
@@ -219,13 +223,20 @@ export function YMRolesSection({
           title={getRoleTitle(role, roleOptions)}
           subtitle={getRoleSubtitle(role)}
           badge={role.isCurrent ? 'Current' : undefined}
-          isExpanded={expandedId === role.id}
-          onToggle={() => setExpandedId(expandedId === role.id ? null : role.id)}
-          onDelete={canEdit && visibleRoles.length > 1 ? () => onRemoveRole(index) : undefined}
+          status={canEdit && !isSystemRole(role) && !roleValid(role) ? 'Not filled in' : undefined}
+          {...(canEdit && !isSystemRole(role) ? card : { headerId: card.headerId, isExpanded: card.isExpanded, onToggle: card.onToggle })}
+          saveLabel="Save role"
+          noun="role"
+          saveHint={roleSaveHint(role)}
+          onDelete={
+            canEdit && !card.isNew && canRemove
+              ? () => onRemoveRole(index)
+              : undefined
+          }
         >
           {canEdit ? (
-            <div className="space-y-4">
-              <div className="space-y-1.5">
+            <div className="space-y-5">
+              <div className="space-y-2">
                 <Label>
                   Role <span className="text-destructive">*</span>
                 </Label>
@@ -238,12 +249,12 @@ export function YMRolesSection({
                   allowCustom
                 />
                 {showErrors && !roleValid(role) && (
-                  <p className="text-sm text-destructive">Select a role to continue.</p>
+                  <p className="text-sm font-semibold text-destructive">Select a role to continue.</p>
                 )}
               </div>
 
-              <div className="space-y-1.5">
-                <Label>Amir / Manager</Label>
+              <div className="space-y-2">
+                <Label>Amir or manager</Label>
                 <SearchableCombobox
                   options={amirOptions}
                   value={getAmirComboboxValue(role)}
@@ -254,8 +265,8 @@ export function YMRolesSection({
                 />
               </div>
 
-              <div className="space-y-1.5">
-                <Label>Date Range</Label>
+              <div className="space-y-2">
+                <Label>Date range</Label>
                 <DateRangeInput
                   startMonth={role.startMonth}
                   startYear={role.startYear}
@@ -264,10 +275,11 @@ export function YMRolesSection({
                   isCurrent={role.isCurrent}
                   onChange={(values) => onUpdateRole(index, values)}
                   currentLabel="I currently hold this role"
+                  error={dateOrderError(role)}
                 />
               </div>
 
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <Label>What did you focus on? (optional)</Label>
                 <TagChipSelector
                   options={CONTRIBUTION_TAGS}
@@ -282,18 +294,10 @@ export function YMRolesSection({
               </div>
             </div>
           ) : (
-            <div className="space-y-3 text-sm">
-              <div>
-                <span className="font-medium text-muted-foreground">Amir / Manager:</span>
-                <span className="ml-2 text-foreground">{getAmirDisplay(role)}</span>
-              </div>
-              {role.description && (
-                <div>
-                  <span className="font-medium text-muted-foreground">Description:</span>
-                  <p className="mt-1 text-foreground whitespace-pre-wrap">{role.description}</p>
-                </div>
-              )}
-            </div>
+            <DetailRows className="border-y-0">
+              <DetailRow label="Amir or manager" value={getAmirDisplay(role)} />
+              {role.description && <DetailRow label="Description" value={role.description} />}
+            </DetailRows>
           )}
         </ExpandableCard>
         )

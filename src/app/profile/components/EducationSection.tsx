@@ -1,9 +1,9 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { GraduationCap } from 'lucide-react'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
+import { StateMessage } from '@/components/ui/state-message'
 import {
   Select,
   SelectContent,
@@ -16,8 +16,11 @@ import {
   type ComboboxOption,
   type ComboboxValue,
 } from '@/components/searchable-combobox'
+import { DetailRow, DetailRows } from './DetailRows'
 import { ExpandableCard, ExpandableCardList } from './ExpandableCard'
 import { useProfileMode } from '@/contexts/ProfileModeContext'
+import { educationHasSchool } from '@/lib/profile-completion'
+import { useEntryEditing, type EntrySave } from './useEntryEditing'
 import type { EducationEntry } from '@/contexts/OnboardingContext'
 
 // The universities list (~230 KB) is only needed to edit, so it's loaded on
@@ -65,7 +68,7 @@ const GRADUATION_YEARS = Array.from({ length: currentYear + 6 - 1980 }, (_, i) =
 
 function getEducationTitle(edu: EducationEntry): string {
   const school = edu.schoolName || edu.schoolCustom
-  return school || 'New Education'
+  return school || 'New education'
 }
 
 function getEducationSubtitle(edu: EducationEntry): string {
@@ -95,6 +98,9 @@ interface EducationSectionProps {
   onUpdateEducation: (index: number, updates: Partial<EducationEntry>) => void
   onAddEducation: () => void
   onRemoveEducation: (index: number) => void
+  /** With it, each entry has its own Save and Cancel, and saves on its own. */
+  entrySave?: EntrySave<EducationEntry>
+  onEditingChange?: (editing: boolean) => void
 }
 
 export function EducationSection({
@@ -102,9 +108,16 @@ export function EducationSection({
   onUpdateEducation,
   onAddEducation,
   onRemoveEducation,
+  entrySave,
+  onEditingChange,
 }: EducationSectionProps) {
   const { isEditable } = useProfileMode()
-  const [expandedId, setExpandedId] = useState<string | null>(null)
+  const { add, cardProps, hasDraft, addButtonId } = useEntryEditing({
+    entries: education,
+    hasMainField: educationHasSchool,
+    entrySave,
+    onEditingChange,
+  })
   const universities = useUniversityOptions(isEditable)
 
   const getSchoolValue = (edu: EducationEntry): ComboboxValue | undefined => {
@@ -136,36 +149,37 @@ export function EducationSection({
     return degree?.label ?? degreeType
   }
 
-  const emptyState = (
-    <div className="flex flex-col items-center justify-center py-8 text-center rounded-lg border border-dashed">
-      <GraduationCap className="h-10 w-10 text-muted-foreground/50 mb-3" />
-      <p className="text-sm text-muted-foreground">No education added yet</p>
-    </div>
-  )
+  const emptyState = <StateMessage title="No education added yet" />
 
   return (
     <ExpandableCardList
       title="Education"
       description={isEditable ? "Your educational background" : "Educational background"}
       addLabel={isEditable ? "Add education" : undefined}
-      onAdd={isEditable ? onAddEducation : undefined}
+      addButtonId={addButtonId}
+      onAdd={isEditable && !hasDraft ? () => add(onAddEducation) : undefined}
       emptyState={!isEditable ? emptyState : undefined}
     >
-      {education.map((edu, index) => (
+      {education.map((edu, index) => {
+        const card = cardProps(edu)
+        return (
         <ExpandableCard
           key={edu.id}
           id={edu.id}
           title={getEducationTitle(edu)}
           subtitle={getEducationSubtitle(edu)}
-          badge={getEducationBadge(edu)}
-          isExpanded={expandedId === edu.id}
-          onToggle={() => setExpandedId(expandedId === edu.id ? null : edu.id)}
-          onDelete={isEditable ? () => onRemoveEducation(index) : undefined}
+          badge={educationHasSchool(edu) ? getEducationBadge(edu) : undefined}
+          status={isEditable && !educationHasSchool(edu) ? 'Not filled in' : undefined}
+          {...card}
+          saveLabel="Save school"
+          noun="school"
+          saveHint={educationHasSchool(edu) ? null : 'Select a school to save.'}
+          onDelete={isEditable && !card.isNew ? () => onRemoveEducation(index) : undefined}
         >
           {isEditable ? (
-            <div className="space-y-4">
-              <div className="space-y-1.5">
-                <Label>School Name</Label>
+            <div className="space-y-5">
+              <div className="space-y-2">
+                <Label>School name</Label>
                 <SearchableCombobox
                   options={universities}
                   value={getSchoolValue(edu)}
@@ -177,8 +191,8 @@ export function EducationSection({
                 />
               </div>
 
-              <div className="space-y-1.5">
-                <Label>Degree Type</Label>
+              <div className="space-y-2">
+                <Label>Degree type</Label>
                 <Select
                   value={edu.degreeType}
                   onValueChange={(value) => onUpdateEducation(index, { degreeType: value })}
@@ -196,8 +210,8 @@ export function EducationSection({
                 </Select>
               </div>
 
-              <div className="space-y-1.5">
-                <Label>Field of Study</Label>
+              <div className="space-y-2">
+                <Label>Field of study</Label>
                 <Input
                   value={edu.fieldOfStudy ?? ''}
                   onChange={(e) => onUpdateEducation(index, { fieldOfStudy: e.target.value })}
@@ -205,8 +219,8 @@ export function EducationSection({
                 />
               </div>
 
-              <div className="space-y-1.5">
-                <Label>Graduation Year (or expected)</Label>
+              <div className="space-y-2">
+                <Label>Graduation year (or expected)</Label>
                 <Select
                   value={edu.graduationYear?.toString()}
                   onValueChange={(value) =>
@@ -227,23 +241,15 @@ export function EducationSection({
               </div>
             </div>
           ) : (
-            <div className="space-y-3 text-sm">
-              <div>
-                <span className="font-medium text-muted-foreground">Degree:</span>
-                <span className="ml-2 text-foreground">{edu.degreeType ? getDegreeLabel(edu.degreeType) : '—'}</span>
-              </div>
-              <div>
-                <span className="font-medium text-muted-foreground">Field of Study:</span>
-                <span className="ml-2 text-foreground">{edu.fieldOfStudy || '—'}</span>
-              </div>
-              <div>
-                <span className="font-medium text-muted-foreground">Graduation Year:</span>
-                <span className="ml-2 text-foreground">{edu.graduationYear || '—'}</span>
-              </div>
-            </div>
+            <DetailRows className="border-y-0">
+              <DetailRow label="Degree" value={edu.degreeType ? getDegreeLabel(edu.degreeType) : ''} />
+              <DetailRow label="Field of study" value={edu.fieldOfStudy} />
+              <DetailRow label="Graduation year" value={edu.graduationYear} />
+            </DetailRows>
           )}
         </ExpandableCard>
-      ))}
+        )
+      })}
     </ExpandableCardList>
   )
 }
