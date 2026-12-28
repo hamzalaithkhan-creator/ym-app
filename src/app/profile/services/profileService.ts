@@ -139,7 +139,9 @@ export async function saveProfile(formData: ProfileFormState): Promise<SaveProfi
 
         if (deleteRolesError) {
           console.error('Error deleting removed roles:', deleteRolesError)
-          // Don't fail the whole operation if delete fails
+          // The removal gave an error, so do not report a good save. A removal that
+          // the database refuses with no error (zero rows) is not found here.
+          return { success: false, error: `Failed to remove roles: ${deleteRolesError.message}` }
         }
       }
     } else if (manageableExistingIds.size > 0) {
@@ -209,7 +211,9 @@ export async function saveProfile(formData: ProfileFormState): Promise<SaveProfi
 
         if (deleteProjectsError) {
           console.error('Error deleting removed projects:', deleteProjectsError)
-          // Don't fail the whole operation if delete fails
+          // The removal gave an error, so do not report a good save. A removal that
+          // the database refuses with no error (zero rows) is not found here.
+          return { success: false, error: `Failed to remove projects: ${deleteProjectsError.message}` }
         }
       }
     } else {
