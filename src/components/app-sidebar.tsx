@@ -38,7 +38,16 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { useAuth } from '@/contexts/AuthContext'
+import { useCanNavigate } from '@/contexts/NavigationGuardContext'
 import { FEEDBACK_URL } from '@/lib/feedback'
 import { YMMark, YMWordmark } from '@/components/brand/ym-logo'
 import { isSectionActive } from '@/components/layout/bottom-nav'
@@ -127,7 +136,16 @@ export function AppSidebar() {
   const displayName = user?.email?.split('@')[0]?.split('.')[0] ?? 'User'
   const capitalizedName = displayName.charAt(0).toUpperCase() + displayName.slice(1)
 
-  const handleNavClick = () => {
+  const canNavigate = useCanNavigate()
+  const [logOutOpen, setLogOutOpen] = useState(false)
+  const [loggingOut, setLoggingOut] = useState(false)
+
+  // A link of the menu. A page with unsaved changes asks the member first.
+  const handleNavClick = (e: React.MouseEvent<HTMLElement>) => {
+    // A click that opens a new tab keeps this page, so there is nothing to guard.
+    const newTab = e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1
+    const href = (e.currentTarget as HTMLAnchorElement).getAttribute?.('href')
+    if (href && !newTab && !canNavigate(href.replace(/\/$/, '') || '/')) e.preventDefault()
     // Close mobile sidebar when navigating
     if (isMobile) {
       setOpenMobile(false)
@@ -136,12 +154,24 @@ export function AppSidebar() {
 
   const handleViewProfile = () => {
     if (isMobile) setOpenMobile(false)
+    if (pathname.replace(/\/$/, '') === '/profile') return
     router.push('/profile')
   }
 
-  const handleSignOut = async () => {
+  // Log out asks first, on a phone and on desktop.
+  const handleSignOut = () => {
     if (isMobile) setOpenMobile(false)
-    await signOut()
+    setLogOutOpen(true)
+  }
+
+  const confirmSignOut = async () => {
+    setLoggingOut(true)
+    try {
+      await signOut()
+    } finally {
+      setLoggingOut(false)
+      setLogOutOpen(false)
+    }
   }
 
   const handleFeedback = () => {
@@ -166,6 +196,7 @@ export function AppSidebar() {
   }
 
   return (
+    <>
     <Sidebar
       collapsible="icon"
       onMouseEnter={() => isCollapsed && !isMobile && setIsHoveringCollapsed(true)}
@@ -378,7 +409,9 @@ export function AppSidebar() {
           {!isMobile && (
             /* Desktop: the member's own row, with a menu that opens upward. */
             <SidebarMenuItem>
-              <DropdownMenu>
+              {/* Not modal: the Log out question opens from this menu. A modal menu
+                  can leave the page with no pointer events after the question closes. */}
+              <DropdownMenu modal={false}>
                 <DropdownMenuTrigger asChild>
                   <SidebarMenuButton
                     size="lg"
@@ -425,5 +458,25 @@ export function AppSidebar() {
         </SidebarMenu>
       </SidebarFooter>
     </Sidebar>
+
+    <Dialog open={logOutOpen} onOpenChange={(open) => !loggingOut && setLogOutOpen(open)}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Log out?</DialogTitle>
+          <DialogDescription>
+            You will need to sign in with Google again. Changes that are not saved will be lost.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button variant="outline" disabled={loggingOut} onClick={() => setLogOutOpen(false)}>
+            Stay signed in
+          </Button>
+          <Button variant="destructive" disabled={loggingOut} onClick={confirmSignOut}>
+            {loggingOut ? 'Logging out' : 'Log out'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+    </>
   )
 }
