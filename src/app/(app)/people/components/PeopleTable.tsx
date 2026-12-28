@@ -127,11 +127,8 @@ export function PeopleTable({
                 <span className="font-medium">
                   {person.firstName} {person.lastName}
                 </span>
-                {!person.isClaimed && (
-                  <span className="ml-2 text-sm text-muted-foreground">
-                    Not joined yet
-                  </span>
-                )}
+                {/* The grey row shows it. The words are for a screen reader only. */}
+                {!person.isClaimed && <span className="sr-only">, not joined yet</span>}
               </div>
             </div>
           )

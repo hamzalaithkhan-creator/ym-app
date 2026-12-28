@@ -30,6 +30,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Tip } from '@/components/ui/tooltip'
 import {
   Dialog,
   DialogContent,
@@ -371,15 +372,17 @@ function ViewMode({
                 className="pl-11 pr-12"
               />
               {search && (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => setSearch('')}
-                  className="absolute right-0.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                >
-                  <Icon icon={X} />
-                  <span className="sr-only">Clear search</span>
-                </Button>
+                <Tip label="Clear the search">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => setSearch('')}
+                    className="absolute right-0.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  >
+                    <Icon icon={X} />
+                    <span className="sr-only">Clear the search</span>
+                  </Button>
+                </Tip>
               )}
             </div>
           </div>

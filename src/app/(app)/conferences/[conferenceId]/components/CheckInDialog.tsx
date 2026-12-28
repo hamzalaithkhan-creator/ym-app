@@ -1,10 +1,11 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Check } from 'lucide-react'
 import { Icon } from '@/components/ui/icon'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
+import { ChangingLabel } from '@/components/ui/feedback'
 import { Input } from '@/components/ui/input'
 import { CHECK_IN_CODE_MAX_LENGTH, formatCheckInCode } from '@/lib/check-in-code'
 
@@ -28,10 +29,29 @@ export function CheckInDialog({
   onSubmit,
 }: Props) {
   const [code, setCode] = useState('')
+  const inputRef = useRef<HTMLInputElement>(null)
+  const wasPending = useRef(false)
+  const sent = useRef(false)
+
+  // A code that the server refused: the field shakes one time.
+  useEffect(() => {
+    // `pending` is shared with sign-up, so only a check-in from this form counts.
+    const failed = wasPending.current && !pending && Boolean(error) && sent.current
+    wasPending.current = pending
+    if (!pending) sent.current = false
+    const input = inputRef.current
+    if (!failed || !input) return
+    input.classList.remove('field-shake')
+    void input.offsetWidth
+    input.classList.add('field-shake')
+  }, [pending, error])
 
   const submit = () => {
     const trimmed = code.trim()
-    if (trimmed && !pending) void onSubmit(trimmed)
+    if (trimmed && !pending) {
+      sent.current = true
+      void onSubmit(trimmed)
+    }
   }
 
   if (alreadyCheckedIn) {
@@ -65,6 +85,7 @@ export function CheckInDialog({
         </p>
       </div>
       <Input
+        ref={inputRef}
         value={code}
         onChange={(e) => setCode(formatCheckInCode(e.target.value))}
         onKeyDown={(e) => {
@@ -82,7 +103,9 @@ export function CheckInDialog({
         className="text-center text-lg font-semibold tracking-[0.3em]"
       />
       <Button size="lg" className="w-full justify-start" disabled={!code.trim() || pending} onClick={submit}>
-        {pending ? 'Checking in' : error ? 'Try again' : 'Check in'}
+        <ChangingLabel state={pending ? 'busy' : error ? 'retry' : 'idle'}>
+          {pending ? 'Checking in' : error ? 'Try again' : 'Check in'}
+        </ChangingLabel>
       </Button>
     </div>
   )

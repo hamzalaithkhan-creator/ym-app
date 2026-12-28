@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useState, type ReactNode } from 'react'
+import { useId, useRef, useState, type ReactNode } from 'react'
 import { ChevronDown, Plus, Trash2 } from 'lucide-react'
 
 import { PageSection } from '@/components/layout/page-header'
@@ -14,6 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { ChangingLabel } from '@/components/ui/feedback'
 import { Icon } from '@/components/ui/icon'
 import { cn } from '@/lib/utils'
 
@@ -49,6 +50,8 @@ interface ExpandableCardProps {
   className?: string
 }
 
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
+
 /**
  * One entry of a profile list (a role, a project, a school). It is a row that
  * opens in place: the lines of the list come from `ExpandableCardList`.
@@ -78,9 +81,40 @@ export function ExpandableCard({
   const [asking, setAsking] = useState(false)
   const [removing, setRemoving] = useState(false)
   const canRemove = Boolean(onDelete || onRemoveSaved)
+  const rowRef = useRef<HTMLLIElement>(null)
+
+  /** The row fades with a small move, then the rows below close the gap. */
+  const leave = async () => {
+    const row = rowRef.current
+    // No motion with "Reduce motion", or where the browser cannot say.
+    const still =
+      typeof window.matchMedia !== 'function' || window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (!row || still) return
+    // The question fades out first, so the row is in view when it leaves.
+    await wait(150)
+    // Out of reach while it leaves. The state is in `data-row`, not in a
+    // class: React owns `className` and would drop a class on a new render.
+    row.inert = true
+    row.dataset.row = 'leave'
+    await wait(150)
+    row.style.height = `${row.offsetHeight}px`
+    row.dataset.row = 'collapse'
+    void row.offsetHeight
+    row.style.height = '0px'
+    await wait(250)
+  }
+  /** Puts the row back, for a removal that did not save. */
+  const comeBack = () => {
+    const row = rowRef.current
+    if (!row) return
+    delete row.dataset.row
+    row.style.height = ''
+    row.inert = false
+  }
 
   return (
     <li
+      ref={rowRef}
       className={cn(
         // The open entry has a Royal bar and a tint, so it is clear which one is in work.
         'border-l-[3px] transition-colors duration-200',
@@ -184,7 +218,7 @@ export function ExpandableCard({
                 {onSave && (
                   <div className="grid grid-cols-2 gap-2 sm:flex">
                     <Button type="button" onClick={onSave} disabled={!canSave || isSaving}>
-                      {isSaving ? 'Saving' : saveLabel}
+                      <ChangingLabel state={isSaving ? 'busy' : 'idle'}>{isSaving ? 'Saving' : saveLabel}</ChangingLabel>
                     </Button>
                     {onCancel && (
                       <Button type="button" variant="outline" onClick={onCancel} disabled={isSaving}>
@@ -197,7 +231,7 @@ export function ExpandableCard({
                   <Button
                     type="button"
                     variant="ghost"
-                    disabled={isSaving}
+                    disabled={isSaving || removing}
                     onClick={(e) => {
                       e.stopPropagation()
                       if (onRemoveSaved) setAsking(true)
@@ -233,11 +267,18 @@ export function ExpandableCard({
                 variant="destructive"
                 disabled={removing}
                 onClick={async () => {
+                  // The question closes and the row leaves at once. Then the
+                  // profile saves. If the save fails, the row comes back, the
+                  // question opens again, and the page shows the reason.
                   setRemoving(true)
+                  setAsking(false)
+                  await leave()
                   const ok = await onRemoveSaved()
                   setRemoving(false)
-                  // On failure the question stays open, and the page shows the reason.
-                  if (ok) setAsking(false)
+                  if (!ok) {
+                    comeBack()
+                    setAsking(true)
+                  }
                 }}
               >
                 {removing ? 'Removing' : `Remove the ${noun}`}

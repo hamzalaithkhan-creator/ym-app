@@ -38,6 +38,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Button } from '@/components/ui/button'
+import { Tip } from '@/components/ui/tooltip'
 import {
   Dialog,
   DialogContent,
@@ -184,15 +185,17 @@ export function AppSidebar() {
         )}
         {/* Desktop: PanelLeftClose to collapse (only when expanded) */}
         {!isCollapsed && !isMobile && (
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={toggleSidebar}
-            className="absolute right-2 top-1/2 -translate-y-1/2 h-7 w-7 text-sidebar-foreground/70 hover:text-sidebar-foreground"
-          >
-            <PanelLeftClose className="h-4 w-4" />
-            <span className="sr-only">Collapse sidebar</span>
-          </Button>
+          <Tip label="Collapse the menu" delay={600}>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={toggleSidebar}
+              className="absolute right-2 top-1/2 -translate-y-1/2 h-7 w-7 text-sidebar-foreground/70 hover:text-sidebar-foreground"
+            >
+              <PanelLeftClose className="h-4 w-4" />
+              <span className="sr-only">Collapse the menu</span>
+            </Button>
+          </Tip>
         )}
       </SidebarHeader>
 
