@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { User } from '@supabase/supabase-js'
 import { usePostHog } from 'posthog-js/react'
+import { fullPageLoad } from '@/lib/full-page-load'
 import { createClient } from '@/lib/supabase/client'
 
 const supabase = createClient()
@@ -114,23 +115,49 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     document.addEventListener('visibilitychange', checkOnReturn)
 
+    // Back after a log out can bring this page from the browser's page cache,
+    // frozen on "Logging out". Load it again, so the server decides.
+    const reloadFromCache = (event: PageTransitionEvent) => {
+      if (event.persisted && signingOutRef.current) window.location.reload()
+    }
+    window.addEventListener('pageshow', reloadFromCache)
+
     return () => {
       subscription.unsubscribe()
       document.removeEventListener('visibilitychange', checkOnReturn)
+      window.removeEventListener('pageshow', reloadFromCache)
     }
   }, [posthog])
 
   const signOut = async () => {
     signingOutRef.current = true
-    posthog?.reset()
+    let result: { success: boolean; error?: string }
     try {
-      await serverSignOut()
-    } catch (error) {
-      // A redirect from the server action also arrives here, after the server
-      // cleared the session. Clear the flag in both cases.
-      signingOutRef.current = false
-      throw error
+      result = await serverSignOut()
+    } catch {
+      result = { success: false, error: 'No answer from the server' }
     }
+    if (!result.success) {
+      // A session that is already dead cannot reach the server action. If the
+      // browser reads no session, and that read had no error, the member is
+      // out: go to Login. An error (offline) is not proof, so it stays a failure.
+      const gone = await supabase.auth
+        .getSession()
+        .then(({ data, error }) => !error && !data.session)
+        .catch(() => false)
+      if (gone) result = { success: true }
+    }
+    if (!result.success) {
+      // The session is still there. The caller tells the member.
+      signingOutRef.current = false
+      throw new Error(result.error ?? 'Log out did not work')
+    }
+    posthog?.reset()
+    // A full page load, so nothing of the member stays in this tab. The
+    // promise stays open: the caller keeps its "Logging out" state until the
+    // page goes, and the screen does not show the app again for a moment.
+    fullPageLoad('/login/')
+    await new Promise<never>(() => {})
   }
 
   return (
