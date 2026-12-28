@@ -68,7 +68,6 @@ export function AttendeePicker({
     filters,
     setSearch,
     setFilterValues,
-    clearCategory,
     clearAllFilters,
     filteredPeople,
     visiblePeople,
@@ -200,23 +199,21 @@ export function AttendeePicker({
           )}
         </div>
 
-        <div className="flex items-center gap-3 flex-wrap">
-          <div className="flex-1 min-w-[240px]">
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
             <PeopleSearch
               value={filters.search}
               onChange={setSearch}
               placeholder={adding ? 'Search members to add' : 'Search attendees'}
             />
           </div>
-          {!isMobile && (
-            <PeopleFilters
-              filters={filters}
-              filterCategories={filterCategories}
-              onFilterChange={setFilterValues}
-              onClearCategory={clearCategory}
-              onClearAll={clearAllFilters}
-            />
-          )}
+          <PeopleFilters
+            filters={filters}
+            filterCategories={filterCategories}
+            resultCount={filteredPeople.length}
+            onFilterChange={setFilterValues}
+            onClearAll={clearAllFilters}
+          />
         </div>
 
         {filteredPeople.length === 0 ? (
@@ -227,7 +224,7 @@ export function AttendeePicker({
             </StateMessage>
           ) : (
             <StateMessage title="No matching people">
-              Change the search{isMobile ? '' : ' or the filters'}.
+              Change the search or the filters.
             </StateMessage>
           )
         ) : isMobile ? (

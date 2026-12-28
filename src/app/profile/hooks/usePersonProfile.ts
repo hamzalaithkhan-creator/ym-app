@@ -6,10 +6,14 @@ import { fetchUserProfileById } from '@/lib/supabase/queries/profile'
 import { toUserMessage } from '@/lib/errors/userMessage'
 import type { ProfileFormState } from './useProfileForm'
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 interface UsePersonProfileReturn {
   personData: ProfileFormState | null
   isLoading: boolean
   error: string | null
+  /** True when the member does not exist. False when the load failed. */
+  notFound: boolean
   refetch: () => Promise<void>
 }
 
@@ -21,16 +25,20 @@ export function usePersonProfile(userId: string): UsePersonProfileReturn {
   const [personData, setPersonData] = useState<ProfileFormState | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [notFound, setNotFound] = useState(false)
 
   const fetchProfile = useCallback(async () => {
-    if (!userId) {
+    // An address that is not a member id can never load, so it is "not found".
+    if (!userId || !UUID.test(userId)) {
       setError("We couldn't find that profile.")
+      setNotFound(true)
       setIsLoading(false)
       return
     }
 
     setIsLoading(true)
     setError(null)
+    setNotFound(false)
 
     const { data, error: fetchError } = await fetchUserProfileById(userId)
 
@@ -43,6 +51,7 @@ export function usePersonProfile(userId: string): UsePersonProfileReturn {
       } catch { /* observability */ }
       setError(toUserMessage(fetchError, { action: 'load this profile' }))
       setPersonData(null)
+      setNotFound(fetchError === 'Profile not found')
     } else {
       setPersonData(data)
     }
@@ -58,6 +67,7 @@ export function usePersonProfile(userId: string): UsePersonProfileReturn {
     personData,
     isLoading,
     error,
+    notFound,
     refetch: fetchProfile,
   }
 }
