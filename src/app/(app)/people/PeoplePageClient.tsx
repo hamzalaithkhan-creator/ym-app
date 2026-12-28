@@ -12,6 +12,7 @@ import { replaceSearchParams } from '@/lib/replace-search-params'
 import {
   PeopleSearch,
   PeopleFilters,
+  PeopleListSkeleton,
   PersonCard,
   PersonRow,
   PeopleTable,
@@ -23,7 +24,10 @@ import { PAGE_SIZE, usePeopleFilters } from './hooks/usePeopleFilters'
 import type { PersonListItem, FilterCategory, ViewMode } from './types'
 
 interface PeoplePageClientProps {
+  /** The first members. The page shows them at once. */
   initialPeople: PersonListItem[]
+  /** The full directory. It arrives after the page, in the same response. */
+  allPeople: Promise<PersonListItem[]>
   filterCategories: FilterCategory[]
 }
 
@@ -31,7 +35,7 @@ function readViewFromParams(params: URLSearchParams): ViewMode {
   return params.get('view') === 'table' ? 'table' : 'cards'
 }
 
-export function PeoplePageClient({ initialPeople, filterCategories }: PeoplePageClientProps) {
+export function PeoplePageClient({ initialPeople, allPeople, filterCategories }: PeoplePageClientProps) {
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const isMobile = useIsMobile()
@@ -39,6 +43,30 @@ export function PeoplePageClient({ initialPeople, filterCategories }: PeoplePage
   const [viewMode, setViewMode] = useState<ViewMode>(() =>
     readViewFromParams(new URLSearchParams(searchParams.toString())),
   )
+
+  // The list starts with the first members and changes to the full directory
+  // when it arrives. Search, filters, the count and Copy emails need all of it.
+  const [loaded, setLoaded] = useState<{ source: Promise<PersonListItem[]>; people: PersonListItem[] } | null>(null)
+  const [loadError, setLoadError] = useState<unknown>(null)
+  useEffect(() => {
+    let current = true
+    allPeople.then(
+      (people) => {
+        if (current) setLoaded({ source: allPeople, people })
+      },
+      (error: unknown) => {
+        if (current) setLoadError(error ?? new Error('The people directory did not load'))
+      },
+    )
+    return () => {
+      current = false
+    }
+  }, [allPeople])
+  // A failed load is not a short directory. Show the error page with "Try again".
+  if (loadError) throw loadError
+
+  const complete = loaded?.source === allPeople
+  const people = complete ? loaded.people : initialPeople
 
   const handleViewChange = useCallback(
     (newMode: ViewMode) => {
@@ -75,11 +103,11 @@ export function PeoplePageClient({ initialPeople, filterCategories }: PeoplePage
     visiblePeople,
     hasMore,
     loadMore,
-  } = usePeopleFilters(initialPeople)
+  } = usePeopleFilters(people)
 
   const filtersActive = filterCategories.some((cat) => (filters[cat.id] ?? []).length > 0)
   const narrowed = filtersActive || filters.search.trim().length > 0
-  const total = initialPeople.length
+  const total = people.length
   const showTable = viewMode === 'table' && !isMobile
   const clearAll = () => {
     setSearch('')
@@ -95,7 +123,8 @@ export function PeoplePageClient({ initialPeople, filterCategories }: PeoplePage
             !isMobile ? (
               <>
                 <ViewToggle view={viewMode} onChange={handleViewChange} />
-                <CopyEmailsButton people={filteredPeople} />
+                {/* Not before the full list: it copies the email of each member in the result. */}
+                <CopyEmailsButton people={complete ? filteredPeople : []} />
               </>
             ) : undefined
           }
@@ -107,13 +136,20 @@ export function PeoplePageClient({ initialPeople, filterCategories }: PeoplePage
           <PeopleFilters
             filters={filters}
             filterCategories={filterCategories}
-            resultCount={filteredPeople.length}
+            resultCount={complete ? filteredPeople.length : undefined}
             onFilterChange={setFilterValues}
             onClearAll={clearAllFilters}
           />
         </div>
 
-        {total === 0 ? (
+        {!complete && (narrowed || total === 0 || showTable) ? (
+          // A search, a filter and the table need the full list. Do not show a
+          // result from the first members only: the table sorts by name, so its
+          // rows would all change, and a sort click would act on 20 rows.
+          <div className="mt-4">
+            <PeopleListSkeleton shape={showTable ? 'rows' : 'auto'} />
+          </div>
+        ) : total === 0 ? (
           <StateMessage title="No people yet" className="mt-4">
             Members show here after the user sync runs.
           </StateMessage>
@@ -128,7 +164,11 @@ export function PeoplePageClient({ initialPeople, filterCategories }: PeoplePage
         ) : (
           <>
             <p className="pb-3 pt-1 text-sm text-muted-foreground" role="status">
-              {narrowed ? `${filteredPeople.length} of ${total} people` : `${total} people`}
+              {!complete
+                ? 'Loading all people'
+                : narrowed
+                  ? `${filteredPeople.length} of ${total} people`
+                  : `${total} people`}
               {filtersActive && (
                 <>
                   {'. '}
