@@ -15,3 +15,6 @@ psql -X --dbname="$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/legac
 psql -X --dbname="$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/seed.sql
 bash supabase/tests/directory-refusals.sh
 psql -X --dbname="$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/security.sql
+psql -X --dbname="$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/attendance.sql
+psql -X --dbname="$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/seed/conference-smoke-test.sql
+source supabase/tests/attendance-races.sh
