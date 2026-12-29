@@ -41,6 +41,8 @@ Last full check against `main`: **2026-12-28**, at commit `6ae0fec`. Each open i
 | S6 | Audit table for destructive admin actions (remove attendee, role grant and revoke, go live). | Open. No audit table in the migrations. |
 | S7 | CSP still allows `'unsafe-inline'` and `'unsafe-eval'`. A nonce middleware removes them. | Open. The other security headers are in `netlify.toml`. |
 | S8 | Check-ins and ratings need database enforcement. | Migration 00029 tested locally with synthetic accounts. Pending review and application. |
+| S9 | Fix the seven high-severity dependency findings. | ✅ **[DONE]** Updated the Bun lockfile. A frozen install and Bun audit confirmed zero high or critical findings. |
+| S10 | Review the seven remaining moderate findings in minimatch, glob, postcss-selector-parser, qs and semver. | Open. All seven were present before S9. |
 
 ### Redesign (the plan lives with the owner; this is the part that is left)
 
