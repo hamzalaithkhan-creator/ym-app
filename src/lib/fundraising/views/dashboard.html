@@ -722,6 +722,87 @@ body::before{background:linear-gradient(180deg,rgba(10,24,52,.30),rgba(7,16,34,.
 
 @media(max-width:900px){.topbar:has(#demoBatch:not([hidden])){flex-wrap:wrap}.topbar:has(#demoBatch:not([hidden])) .controls{flex-wrap:wrap;flex-shrink:1}}
 .toast-amount[hidden]{display:none!important}
+
+/* Daily recap: an overlay in the approved navy campaign display, not the member app theme. */
+.daily-recap{color:var(--text);background:linear-gradient(150deg,#203959 0%,#162b47 28%,#101f36 72%);border:1px solid #6e8fba;box-shadow:0 18px 64px #050b16b0,inset 0 1px #aac5e64d;width:min(800px,calc(100% - 24px));max-width:none;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);padding:0;margin:auto;overflow:hidden;position:fixed}
+.daily-recap[open]{display:flex;flex-direction:column}
+.daily-recap::backdrop{background:#070e1be0;backdrop-filter:blur(3px)}
+.daily-recap::before{content:"";position:absolute;top:0;left:0;width:86px;height:3px;background:#a3d1ff}
+.daily-recap[hidden],.daily-recap [hidden]{display:none!important}
+.recap-header{display:flex;flex-shrink:0;align-items:flex-start;justify-content:space-between;gap:14px;padding:20px 24px 12px}
+.recap-meta{color:#b9cae2;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;line-height:1.4}
+.recap-title{font-family:var(--display,"Arial Narrow",Arial,sans-serif);font-size:clamp(26px,4.4vw,44px);font-weight:800;text-transform:uppercase;letter-spacing:.015em;line-height:1.05;margin:6px 0 0}
+.recap-interval{font-size:12px;color:#d1def0;white-space:nowrap;padding:6px 9px;border:1px solid #57789d;background:#294564}
+.recap-content{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 24px 16px}
+.recap-range{font-size:12px;line-height:1.5;color:#b8cbe4;margin:0 0 12px}
+.recap-hero{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.7fr) minmax(0,1.05fr);gap:15px;align-items:center;border:1px solid #57789f;background:linear-gradient(105deg,#1c395c,#172c47 70%);padding:14px 15px;margin:0 0 16px}
+.recap-metric{min-width:0}
+.recap-metric+.recap-metric{border-left:1px solid #4c6886;padding-left:15px}
+.recap-label{font-size:11px;font-weight:750;letter-spacing:.055em;line-height:1.3;text-transform:uppercase;color:#b8cbe4}
+.recap-gain{display:block;font-family:var(--stat,"Arial Narrow",Arial,sans-serif);font-size:clamp(25px,4vw,40px);line-height:1.05;color:#d3eaff;margin-top:6px;font-weight:750;font-style:italic;overflow-wrap:anywhere}
+.recap-count{font-family:var(--stat,"Arial Narrow",Arial,sans-serif);font-weight:800;font-size:31px;color:#f7fbff;margin-top:4px;line-height:1}
+.recap-goal-value{font-variant-numeric:tabular-nums;font-size:16px;font-weight:750;margin:6px 0;line-height:1.35;overflow-wrap:anywhere}
+.recap-goal-increase{display:block;color:#b0edc5;font-size:12px;margin-top:6px;line-height:1.3}
+.recap-progress{background:#0e1c30;height:8px;position:relative;overflow:hidden}
+.recap-progress span{display:block;height:100%;background:#8dc3f5;width:0;position:relative}
+.recap-progress span span{background:#577999}
+.recap-sections{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.recap-section{min-width:0;background:#13243b;border:1px solid #496989;padding:13px 10px 8px}
+.recap-section-title{font-family:var(--display,"Arial Narrow",Arial,sans-serif);font-size:19px;letter-spacing:.025em;font-weight:750;text-transform:uppercase;margin:0 2px 11px;color:#f2f7ff}
+.recap-column-head,.recap-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(66px,.55fr) minmax(66px,.52fr);gap:7px}
+.recap-column-head{color:#b0c3da;font-size:10px;letter-spacing:.04em;font-weight:750;text-transform:uppercase;padding:0 3px 7px;border-bottom:1px solid #405b7a}
+.recap-column-head span:nth-child(2),.recap-column-head span:last-child{text-align:right}
+.recap-row{align-items:center;min-height:45px;padding:8px 3px;border-bottom:1px solid #2d4561;font-variant-numeric:tabular-nums}
+.recap-row:last-child{border:0}
+.recap-row.hot{background:#203b548c}
+.recap-name{display:flex;min-width:0;gap:6px;align-items:center;font-size:12px;font-weight:700;line-height:1.3;overflow-wrap:anywhere}
+.recap-name>span:last-child{min-width:0;overflow-wrap:anywhere}
+.recap-rank{display:grid;place-items:center;flex:0 0 24px;min-height:24px;background:#263f5c;border:1px solid #607d9c;font-family:var(--stat,Arial,sans-serif);font-size:13px;font-style:italic;color:#f2f7ff}
+.recap-rank.gold{background:linear-gradient(145deg,#f4d786,#bd9b52);border-color:#e9cc81;color:#2c2315}
+.recap-rank.silver{background:linear-gradient(145deg,#dce5ef,#8da4bf);border-color:#d7e4f0;color:#172333}
+.recap-rank.bronze{background:linear-gradient(145deg,#e1b097,#9f694a);border-color:#dfad90;color:#302015}
+.recap-amount{font-family:var(--stat,Arial,sans-serif);font-weight:750;font-size:14px;font-variant-numeric:tabular-nums;color:#c3defa;text-align:right;overflow-wrap:anywhere}
+.recap-movement{text-align:right;font-weight:700;font-size:11px;font-variant-numeric:tabular-nums;color:#bcc7d4;overflow-wrap:anywhere}
+.recap-movement.up{color:#a5e8c0}
+.recap-movement.down{color:#ffb6b4}
+.recap-footer{display:flex;flex-shrink:0;justify-content:space-between;align-items:center;gap:12px;padding:12px 24px 18px;border-top:1px solid #405b7a;background:#142740}
+.recap-footer p,.recap-note,.recap-empty{font-size:12px;line-height:1.5;margin:0;color:#b8cbe4}
+.recap-note{padding:9px 0}
+.recap-alert{padding:10px 12px;background:#3a3029;border-left:3px solid #e0b87d;color:#f5e2c3;font-size:12px;line-height:1.45;margin:0 0 12px}
+.recap-continue{background:#9eccf5;color:#10253e;border:1px solid #c1e0ff;font-weight:800;font-size:13px;padding:10px 20px;min-height:44px;text-transform:uppercase;letter-spacing:.025em;flex-shrink:0}
+.recap-continue:hover{background:#c1e0ff}
+.recap-trigger,.recap-more,.recap-retry{padding:8px 12px;border:1px solid #5c7eaa;color:#d8e9ff;background:#213a59;font-size:12px;font-weight:750;min-height:44px}
+.recap-trigger{white-space:nowrap}
+.recap-more,.recap-retry{margin-top:8px;width:100%}
+.recap-trigger:hover,.recap-more:hover,.recap-retry:hover{background:#355577}
+.recap-continue:active,.recap-trigger:active,.recap-more:active,.recap-retry:active{transform:scale(.98)}
+.recap-state{padding:16px 0 20px;min-height:100px;font-size:14px;line-height:1.5;color:#d1def0}
+.recap-state.error{border-left:3px solid #ffb6b4;padding-left:12px;color:#ffdad8}
+.recap-skeleton{height:13px;margin-top:10px;background:#35506e;max-width:65%}
+@media(max-width:860px){.topbar{flex-wrap:wrap}.topbar .controls{flex-wrap:wrap;flex-shrink:1}}
+@media(max-width:715px){
+ .recap-sections{grid-template-columns:1fr}
+ .daily-recap{width:min(520px,calc(100% - 24px))}
+}
+@media(max-width:560px){
+ .topbar .controls{flex:1 1 100%;justify-content:flex-end}
+ .recap-trigger{min-height:44px}
+}
+@media(max-width:440px){
+ .daily-recap{width:calc(100% - 16px);max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px)}
+ .recap-header{padding:16px 12px 10px;gap:6px}
+ .recap-content{padding:0 12px 12px}
+ .recap-interval{font-size:10px;padding:4px 6px}
+ .recap-title{font-size:27px}
+ .recap-hero{grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:12px;padding:12px}
+ .recap-metric+.recap-metric{padding-left:12px}
+ .recap-metric:last-child{grid-column:1/-1;border-left:0;border-top:1px solid #4c6886;padding:10px 0 0}
+ .recap-column-head,.recap-row{grid-template-columns:minmax(0,1fr) minmax(65px,.52fr) minmax(62px,.48fr);gap:5px}
+ .recap-name{font-size:12px}
+ .recap-footer{padding:10px 12px 12px;flex-direction:column;align-items:stretch;gap:6px}
+ .recap-continue{width:100%}
+}
+@media(prefers-reduced-motion:reduce){.daily-recap *{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -748,6 +829,7 @@ body::before{background:linear-gradient(180deg,rgba(10,24,52,.30),rgba(7,16,34,.
     <div class="controls">
       <div id="status" class="live"><span class="live-dot"></span><span id="statusText">CONNECTING</span></div>
       <div class="updated" id="updated">Waiting for data</div>
+      <button class="recap-trigger" id="recapOpen" type="button">Daily recap</button>
       <button id="demoBoost" class="demo-button" type="button" hidden>Simulate $500</button>
       <button id="demoBatch" class="demo-button" type="button" hidden>Simulate 3</button>
       <button id="demoBreak" class="demo-button" type="button" hidden>Break goal (demo)</button>
@@ -809,11 +891,252 @@ body::before{background:linear-gradient(180deg,rgba(10,24,52,.30),rgba(7,16,34,.
   <div class="break-score"><div class="break-title">GOAL BROKEN</div><div id="breakTotal" class="break-number">—</div><div id="breakExtra" class="break-extra"></div></div>
 </div>
 
+<dialog class="daily-recap" id="dailyRecapDialog" aria-labelledby="recapTitle">
+  <header class="recap-header">
+    <div>
+      <div class="recap-meta" id="recapMeta">Fundraising recap</div>
+      <h1 class="recap-title" id="recapTitle">While you were away</h1>
+    </div>
+    <span class="recap-interval">LAST 24 HOURS</span>
+  </header>
+  <div class="recap-content">
+    <div class="recap-state" id="recapState" role="status" aria-live="polite" hidden>
+      <span id="recapStatusText">Loading fundraising recap…</span>
+      <div class="recap-skeleton" id="recapSkeleton" aria-hidden="true"></div>
+      <button class="recap-retry" id="recapRetry" type="button" hidden>Try again</button>
+    </div>
+    <div id="recapResults" hidden>
+      <p class="recap-range" id="recapRange"></p>
+      <p class="recap-alert" id="recapWarning" hidden></p>
+      <div class="recap-hero" aria-label="Fundraising results over the last 24 hours">
+        <div class="recap-metric">
+          <div class="recap-label">Raised in 24 hours</div>
+          <strong class="recap-gain" id="recapRaised">—</strong>
+        </div>
+        <div class="recap-metric">
+          <div class="recap-label">New donations</div>
+          <div class="recap-count" id="recapCount">—</div>
+        </div>
+        <div class="recap-metric">
+          <div class="recap-label">Overall goal progress</div>
+          <div class="recap-goal-value" id="recapGoalProgress">—</div>
+          <div class="recap-progress" id="recapGoalBar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Goal completion"><span id="recapGoalFill"><span id="recapPriorFill"></span></span></div>
+          <span class="recap-goal-increase" id="recapGoalChange"></span>
+        </div>
+      </div>
+      <p class="recap-note" id="recapEmpty" hidden>No dated donations were received in this period.</p>
+      <div class="recap-sections">
+        <section class="recap-section" aria-label="NeighborNet updates">
+          <h2 class="recap-section-title">NN updates</h2>
+          <div class="recap-column-head"><span>NeighborNet</span><span>24h raised</span><span>Rank change</span></div>
+          <div id="recapNnRows"></div>
+          <div id="recapNnExtra" hidden></div>
+          <button class="recap-more" id="recapNnMore" type="button" aria-expanded="false" aria-controls="recapNnExtra" hidden></button>
+        </section>
+        <section class="recap-section" aria-label="Subregional updates">
+          <h2 class="recap-section-title">Subregional updates</h2>
+          <div class="recap-column-head"><span>Subregion</span><span>24h raised</span><span>Rank change</span></div>
+          <div id="recapSrRows"></div>
+          <div id="recapSrExtra" hidden></div>
+          <button class="recap-more" id="recapSrMore" type="button" aria-expanded="false" aria-controls="recapSrExtra" hidden></button>
+        </section>
+      </div>
+      <p class="recap-note" id="recapNotes" hidden></p>
+    </div>
+  </div>
+  <footer class="recap-footer">
+    <p>Automatically shown once per day.</p>
+    <button class="recap-continue" id="recapContinue" type="button" autofocus>Continue to dashboard</button>
+  </footer>
+</dialog>
+
 <script>
 'use strict';
+// The recap loads independently of the live scoreboard. Only the local day's
+// viewed flag is stored, never donation data or the API secret.
+const ymDailyRecap=(()=>{
+ const $=id=>document.getElementById(id);
+ const dialog=$('dailyRecapDialog');
+ const money=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:0,maximumFractionDigits:2});
+ const number=new Intl.NumberFormat('en-US');
+ const dateFormat=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+ const percentFormat=new Intl.NumberFormat('en-US',{maximumFractionDigits:1});
+ const pct=n=>percentFormat.format(n)+'%';
+ const clamp=n=>Math.max(0,Math.min(100,n));
+ let live=true,latest=null,pending=null,cached=null,requestedAt=0,sessionDay='',attemptedDay='',savedOverflow='';
+ const dayKey=()=>{
+  const d=new Date();
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+ };
+ const storageKey=()=>live?'ym-fundraising-daily-recap-v1':'ym-fundraising-demo-recap-v1';
+ function seenToday(){
+  const day=dayKey();
+  if(sessionDay===day)return true;
+  try{return localStorage.getItem(storageKey())===day;}catch{return false;}
+ }
+ function markSeen(){
+  sessionDay=dayKey();
+  try{localStorage.setItem(storageKey(),sessionDay);}catch{/* Works for this page in restricted storage contexts. */}
+ }
+ function text(id,value){$(id).textContent=value;}
+ function el(tag,cls,value){
+  const node=document.createElement(tag);
+  if(cls)node.className=cls;
+  if(value!==undefined)node.textContent=value;
+  return node;
+ }
+ function showState(kind,message){
+  $('recapResults').hidden=true;$('recapState').hidden=false;
+  $('recapState').classList.toggle('error',kind==='error');
+  text('recapStatusText',message);
+  $('recapSkeleton').hidden=kind!=='loading';
+  $('recapRetry').hidden=kind!=='error';
+ }
+ function rankRow(item,historyAvailable){
+  const rankClass=item.rank===1?' gold':item.rank===2?' silver':item.rank===3?' bronze':'';
+  const increased=historyAvailable&&(item.previousRank===null||item.previousRank>item.rank);
+  const decreased=historyAvailable&&item.previousRank!==null&&item.previousRank<item.rank;
+  const row=el('div','recap-row'+(increased?' hot':''));
+  const name=el('div','recap-name');
+  name.append(el('span','recap-rank'+rankClass,String(item.rank)),el('span','',item.name));
+  const amount=el('span','recap-amount',(item.raised>0?'+':'')+money.format(item.raised));
+  const movement=el('span','recap-movement'+(increased?' up':decreased?' down':''));
+  if(!historyAvailable){
+   movement.textContent='Unavailable';movement.setAttribute('aria-label','Historical rank unavailable');
+  }else if(item.previousRank===null){
+   movement.textContent='New → #'+item.rank;
+  }else{
+   movement.textContent='#'+item.previousRank+' → #'+item.rank+(increased?' ↑':decreased?' ↓':'');
+  }
+  row.append(name,amount,movement);
+  return row;
+ }
+ function renderRows(prefix,items,historyAvailable){
+  const rows=$(prefix+'Rows'),extra=$(prefix+'Extra'),more=$(prefix+'More');
+  rows.replaceChildren();extra.replaceChildren();extra.hidden=true;
+  items.slice(0,5).forEach(item=>rows.append(rankRow(item,historyAvailable)));
+  items.slice(5).forEach(item=>extra.append(rankRow(item,historyAvailable)));
+  if(!items.length)rows.append(el('p','recap-empty','No ranked groups yet.'));
+  more.hidden=items.length<=5;more.setAttribute('aria-expanded','false');
+  more.textContent='Show '+Math.max(0,items.length-5)+' more';
+  more.onclick=()=>{
+   extra.hidden=!extra.hidden;more.setAttribute('aria-expanded',String(!extra.hidden));
+   more.textContent=extra.hidden?'Show '+(items.length-5)+' more':'Show fewer';
+  };
+ }
+ function render(data){
+  $('recapState').hidden=true;$('recapResults').hidden=false;
+  const historyAvailable=data.previousTotal!==null;
+  text('recapMeta',live?'Fundraising recap':'Fundraising recap · Sample data');
+  text('recapRange',dateFormat.format(new Date(data.start))+' – '+dateFormat.format(new Date(data.end)));
+  text('recapRaised',(data.raised>0?'+':'')+money.format(data.raised));
+  text('recapCount',number.format(data.count));
+  $('recapEmpty').hidden=data.count!==0;
+  if(data.undatedCount){
+   $('recapWarning').hidden=false;
+   text('recapWarning',number.format(data.undatedCount)+' positive receipt'+(data.undatedCount===1?' has':'s have')+' a missing, invalid or future date. The 24-hour amounts are dated receipts only; historic rank and goal comparisons are unavailable.');
+  }else $('recapWarning').hidden=true;
+  let current=0,prior=0;
+  if(data.goal>0){
+   current=100*data.currentTotal/data.goal;
+   prior=historyAvailable?100*data.previousTotal/data.goal:0;
+   text('recapGoalProgress',historyAvailable?pct(prior)+' → '+pct(current):pct(current));
+   text('recapGoalChange',historyAvailable?'+'+percentFormat.format(Math.max(0,current-prior))+' percentage points':'Prior progress unavailable');
+  }else{
+   text('recapGoalProgress','Goal not set');text('recapGoalChange','Set a goal in Settings');
+  }
+  $('recapGoalFill').style.width=clamp(current)+'%';
+  $('recapPriorFill').style.width=current>0&&historyAvailable?clamp(clamp(prior)/clamp(current)*100)+'%':'0%';
+  $('recapGoalBar').setAttribute('aria-valuenow',String(Math.round(clamp(current))));
+  $('recapGoalBar').setAttribute('aria-valuetext',data.goal>0?pct(current):'Goal not set');
+  renderRows('recapNn',data.nn,historyAvailable);
+  renderRows('recapSr',data.subregions,historyAvailable);
+  const notes=[];
+  if(data.unassignedNN>0||data.unassignedSR>0){
+   notes.push('Unassigned in this period: NN '+money.format(data.unassignedNN)+'; SR '+money.format(data.unassignedSR)+'.');
+  }
+  if(data.nnOmitted||data.srOmitted)notes.push('Additional changed groups not shown: '+data.nnOmitted+' NNs, '+data.srOmitted+' SRs.');
+  $('recapNotes').hidden=notes.length===0;text('recapNotes',notes.join(' '));
+  dialog.querySelector('.recap-content').scrollTop=0;
+ }
+ function demoData(data){
+  // Synthetic before-state matching the approved visual preview. The demo
+  // donation buttons continue to change the displayed sample results.
+  const oldNN={'NN Alpha':[1,11500],'Shelter Rock':[3,6350],'NN Charlie':[2,7050],'NN Delta':[4,2850],'NN Echo':[5,1900]};
+  const oldSR={'New York East':[2,8950],'Houston':[1,9500],'Chicago':[3,6150],'Dallas East':[4,3250],'Maryland':[5,1800]};
+  const ranks=(items,before)=>items.map(item=>({rank:item.rank,name:item.name,total:item.amount,
+   previousRank:before[item.name]?.[0]??null,raised:Math.max(0,item.amount-(before[item.name]?.[1]??0))}));
+  const now=new Date();
+  return {start:new Date(now.getTime()-86400000).toISOString(),end:now.toISOString(),
+   raised:Math.max(0,data.total-30150),count:Math.max(0,data.count-224),goal:data.goal,
+   currentTotal:data.total,previousTotal:30150,undatedCount:0,unassignedNN:Math.max(0,data.unassignedNN-500),unassignedSR:Math.max(0,data.unassignedSR-500),
+   nn:ranks(data.nn,oldNN),subregions:ranks(data.subregions,oldSR),nnOmitted:0,srOmitted:0};
+ }
+ async function request(force=false){
+  if(!live){
+   if(!latest)throw new Error('Preview unavailable');
+   return demoData(latest);
+  }
+  if(pending)return pending;
+  if(!force&&cached&&Date.now()-requestedAt<60000)return cached;
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),25000);
+  pending=fetch('/api/fundraising/recap/',{cache:'no-store',signal:controller.signal})
+   .then(async response=>{
+    const result=await response.json();
+    if(!response.ok||!result.ok||!result.data)throw new Error('Recap unavailable');
+    cached=result.data;requestedAt=Date.now();return cached;
+   }).finally(()=>{clearTimeout(timeout);pending=null;});
+  return pending;
+ }
+ function openDialog(){
+  if(dialog.open)return true;
+  if(typeof dialog.showModal!=='function')return false;
+  try{dialog.showModal();}catch{return false;}
+  savedOverflow=document.body.style.overflow;
+  document.body.style.overflow='hidden';
+  return true;
+ }
+ async function manual(force=false){
+  if(!openDialog())return;
+  showState('loading','Loading fundraising recap…');
+  try{
+   const data=await request(force);
+   if(dialog.open){render(data);markSeen();}
+  }catch{
+   if(dialog.open)showState('error','Daily recap is unavailable. Try again shortly. Your live scoreboard is unaffected.');
+  }
+ }
+ async function auto(){
+  const day=dayKey();
+  if(!latest||dialog.open||attemptedDay===day||seenToday()||!$('breakOverlay').hidden)return;
+  attemptedDay=day;
+  try{
+   const data=await request();
+   // Re-check the day, storage and dialog after awaiting: a different tab or
+   // a manual recap may have already shown it.
+   if(dayKey()!==day||seenToday()||dialog.open||!$('breakOverlay').hidden){
+    if(!$('breakOverlay').hidden)attemptedDay='';
+    return;
+   }
+   render(data);
+   if(openDialog())markSeen();
+  }catch{/* Do not interrupt the main dashboard if the optional recap fails. */}
+ }
+ $('recapOpen').addEventListener('click',()=>manual());
+ $('recapRetry').addEventListener('click',()=>manual(true));
+ $('recapContinue').addEventListener('click',()=>dialog.close());
+ dialog.addEventListener('close',()=>{document.body.style.overflow=savedOverflow;});
+ return {
+  setMode(value){live=value;},
+  update(data){latest=data;void auto();}
+ };
+})();
+
 const $ = id => document.getElementById(id);
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const actualApp = __YM_FUNDRAISING_LIVE__;
+ymDailyRecap.setMode(actualApp);
 const currency = new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:0,maximumFractionDigits:2});
 const headlineCurrency = new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:2,maximumFractionDigits:2});
 const percent = p => typeof p==='number' && Number.isFinite(p) ? Math.round(p*100)+'%' : '—';
@@ -1069,6 +1392,7 @@ function render(data){
   setText('syncMessage','Illustrative data · deploy in Apps Script for live figures');
   setText('updated','Sample data');
  }
+ ymDailyRecap.update(data);
 }
 function fail(err){
  $('status').className='live offline';setText('statusText','RECONNECTING');
@@ -1103,8 +1427,8 @@ const demo={
  title:'YM FUNDRAISING',total:32500,goal:50000,progress:.65,mode:'Share of total',count:242,
  channels:[['Zelle',15000],['Cash',7500],['Square',6000],['Stripe',3000],['PayPal',500],['Check',300],['Venmo',200],['Other',0]]
    .map(([name,a])=>({name,amount:a,goal:32500,progress:a/32500})),
- nn:[{rank:1,name:'NN Alpha',amount:12000},{rank:2,name:'Shelter Rock',amount:9000},{rank:3,name:'NN Charlie',amount:6000},{rank:4,name:'NN Delta',amount:3000},{rank:5,name:'NN Echo',amount:2000}],
- subregions:[{rank:1,name:'New York East',amount:14500},{rank:2,name:'Houston',amount:9000},{rank:3,name:'Chicago',amount:5000},{rank:4,name:'Dallas East',amount:2500},{rank:5,name:'Maryland',amount:1000}],
+ nn:[{rank:1,name:'NN Alpha',amount:12000},{rank:2,name:'Shelter Rock',amount:7600},{rank:3,name:'NN Charlie',amount:7400},{rank:4,name:'NN Delta',amount:3000},{rank:5,name:'NN Echo',amount:2000}],
+ subregions:[{rank:1,name:'New York East',amount:10200},{rank:2,name:'Houston',amount:10000},{rank:3,name:'Chicago',amount:6500},{rank:4,name:'Dallas East',amount:3400},{rank:5,name:'Maryland',amount:1900}],
  unassignedNN:500,unassignedSR:500,updatedAt:new Date().toISOString(),
  recentDonations:[{id:'demo-0',amount:250,nn:'Shelter Rock',sr:'New York East'}]
 };

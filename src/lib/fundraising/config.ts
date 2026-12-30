@@ -1,9 +1,10 @@
-/** Only the campaign display and its read-only API endpoint can be opened publicly.
+/** Only the campaign display and its two read-only API endpoints can be opened publicly.
  * No other YM routes or Supabase member records are included.
  */
 const OPEN_PATHS = new Set([
   '/fundraising',
   '/api/fundraising/summary',
+  '/api/fundraising/recap',
 ])
 
 export function isFundraisingDemo(env: NodeJS.ProcessEnv = process.env): boolean {

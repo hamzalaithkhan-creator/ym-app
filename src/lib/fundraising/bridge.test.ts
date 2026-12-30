@@ -88,3 +88,45 @@ describe('fundraising API bridge', () => {
     expect(fetcher).not.toHaveBeenCalled()
   })
 })
+
+describe('daily recap API boundary', () => {
+  const start = '2026-12-29T12:00:00.000Z'
+  const end = '2026-12-30T12:00:00.000Z'
+  const data = {
+    start, end, raised: 500, count: 2, goal: 1000, currentTotal: 800, previousTotal: 300,
+    undatedCount: 0, unassignedNN: 0, unassignedSR: 0, nnOmitted: 0, srOmitted: 0,
+    nn: [{ rank: 1, previousRank: 2, name: 'NN A', raised: 500, total: 600, privateNote: 'private' }],
+    subregions: [{ rank: 1, previousRank: 1, name: 'SR A', raised: 500, total: 800 }],
+    donor: 'private', receipts: ['private'],
+  }
+  const recapRequest = () => new Request(app + '/api/fundraising/recap/')
+  it('keeps summary and recap caches separate and sends only the read action', async () => {
+    const cfg = config()
+    const fetcher = vi.fn<typeof fetch>().mockImplementation(async (_url, options) => {
+      const body = JSON.parse(String(options?.body))
+      return upstream(body.action === 'dailyRecap' ? data : sample)
+    })
+    const summary = await handleFundraisingApi(get(), cfg, fetcher)
+    expect((await summary.json()).data.total).toBe(150)
+    const recap = await handleFundraisingApi(recapRequest(), cfg, fetcher, 'dailyRecap')
+    expect(recap.status).toBe(200)
+    const result = (await recap.json()).data
+    expect(result.raised).toBe(500)
+    expect(result.nn[0].previousRank).toBe(2)
+    expect(JSON.stringify(result)).not.toContain('private')
+    expect(fetcher).toHaveBeenCalledTimes(2)
+    expect(JSON.parse(String(fetcher.mock.calls[1][1]?.body))).toEqual({ token: cfg.secret, action: 'dailyRecap' })
+    await handleFundraisingApi(recapRequest(), cfg, fetcher, 'dailyRecap')
+    expect(fetcher).toHaveBeenCalledTimes(2)
+  })
+  it('rejects malformed windows, ranks and write methods', async () => {
+    for (const malformed of [{ ...data, start: end }, { ...data, nn: [{ ...data.nn[0], rank: 0 }] }, { ...data, raised: -1 }]) {
+      const res = await handleFundraisingApi(recapRequest(), config(), vi.fn<typeof fetch>().mockResolvedValue(upstream(malformed)), 'dailyRecap')
+      expect(res.status).toBe(502)
+    }
+    const blocked = vi.fn<typeof fetch>()
+    const written = await handleFundraisingApi(new Request(app + '/api/fundraising/recap/', { method: 'POST' }), config(), blocked, 'dailyRecap')
+    expect(written.status).toBe(405)
+    expect(blocked).not.toHaveBeenCalled()
+  })
+})

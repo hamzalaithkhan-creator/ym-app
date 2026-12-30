@@ -10,7 +10,7 @@ describe('fundraising access settings', () => {
 
   it('opens only the exact campaign paths, never the rest of YM', () => {
     const env = { YM_FUNDRAISING_PUBLIC: 'true' }
-    for (const route of ['/fundraising/', '/api/fundraising/summary/']) {
+    for (const route of ['/fundraising/', '/api/fundraising/summary/', '/api/fundraising/recap/']) {
       expect(isOpenFundraisingPath(route, env)).toBe(true)
     }
     for (const route of ['/finance/', '/people/', '/api/users/', '/fundraising/admin/', '/api/fundraising/raw/', '/fundraising-fake/', '/fundraising/dares/', '/api/fundraising/dares/submit/']) {

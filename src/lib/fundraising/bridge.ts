@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import type { FundraisingConfig } from './config'
 
 type RecordData = Record<string, unknown>
+type FundraisingAction = 'fundraising' | 'dailyRecap'
 interface CacheEntry {
   expires: number
   data: RecordData
@@ -71,12 +72,45 @@ function publicData(data: unknown): RecordData {
   }
 }
 
-async function requestUpstream(config: FundraisingConfig, fetcher: typeof fetch): Promise<RecordData> {
+
+/** Daily recap has its own strict data boundary and never returns raw receipts. */
+function publicRecapData(data: unknown): RecordData {
+  if (!isRecord(data)) throw new Error('Invalid recap')
+  const nonnegative = (value: unknown): value is number => isNumber(value) && value >= 0
+  const rank = (value: unknown): value is number => nonnegative(value) && Number.isInteger(value) && value > 0
+  const whole = (value: unknown): value is number => nonnegative(value) && Number.isInteger(value)
+  const totals = ['raised', 'goal', 'currentTotal', 'unassignedNN', 'unassignedSR'] as const
+  const counts = ['count', 'undatedCount', 'nnOmitted', 'srOmitted'] as const
+  if (!isString(data.start) || !isString(data.end) ||
+      !Number.isFinite(Date.parse(data.start)) || !Number.isFinite(Date.parse(data.end)) ||
+      Date.parse(data.end) - Date.parse(data.start) !== 86_400_000 ||
+      totals.some(field => !nonnegative(data[field])) || counts.some(field => !whole(data[field])) ||
+      (data.previousTotal !== null && !nonnegative(data.previousTotal))) {
+    throw new Error('Invalid recap')
+  }
+  const rankRows = (value: unknown) => {
+    if (!Array.isArray(value) || value.length > 500) throw new Error('Invalid recap rankings')
+    return value.map(row => {
+      if (!isRecord(row) || !rank(row.rank) || (row.previousRank !== null && !rank(row.previousRank)) ||
+          !isString(row.name) || !nonnegative(row.raised) || !nonnegative(row.total)) {
+        throw new Error('Invalid recap ranking')
+      }
+      return scalars(row, ['rank', 'previousRank', 'name', 'raised', 'total'])
+    })
+  }
+  return {
+    ...scalars(data, ['start', 'end', 'previousTotal', ...totals, ...counts]),
+    nn: rankRows(data.nn),
+    subregions: rankRows(data.subregions),
+  }
+}
+
+async function requestUpstream(config: FundraisingConfig, fetcher: typeof fetch, action: FundraisingAction): Promise<RecordData> {
   const signal = AbortSignal.timeout(20_000)
   let response = await fetcher(config.url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ token: config.secret, action: 'fundraising' }),
+    body: JSON.stringify({ token: config.secret, action }),
     redirect: 'manual',
     cache: 'no-store',
     signal,
@@ -96,32 +130,32 @@ async function requestUpstream(config: FundraisingConfig, fetcher: typeof fetch)
   if (!response.ok) throw new Error('Upstream unavailable')
   const result = await readJson(response, 2_000_000)
   if (!isRecord(result) || result.ok !== true) throw new Error('Upstream authentication or configuration failed')
-  return publicData(result.data)
+  return action === 'dailyRecap' ? publicRecapData(result.data) : publicData(result.data)
 }
 
 /** Cache only read results within this server instance, and coalesce simultaneous polls. */
-async function load(config: FundraisingConfig, fetcher: typeof fetch): Promise<RecordData> {
-  const key = createHash('sha256').update(JSON.stringify([config.url, config.secret])).digest('hex')
+async function load(config: FundraisingConfig, fetcher: typeof fetch, action: FundraisingAction): Promise<RecordData> {
+  const key = createHash('sha256').update(JSON.stringify([config.url, config.secret, action])).digest('hex')
   const hit = cache.get(key)
   if (hit && hit.expires > Date.now()) return hit.data
   const pending = inFlight.get(key)
   if (pending) return pending
-  const promise = requestUpstream(config, fetcher).then(data => {
-    cache.set(key, { data, expires: Date.now() + 5_000 })
+  const promise = requestUpstream(config, fetcher, action).then(data => {
+    cache.set(key, { data, expires: Date.now() + (action === 'dailyRecap' ? 60_000 : 5_000) })
     return data
   }).finally(() => inFlight.delete(key))
   inFlight.set(key, promise)
   return promise
 }
 
-export async function handleFundraisingApi(request: Request, config: FundraisingConfig, fetcher: typeof fetch = fetch): Promise<Response> {
+export async function handleFundraisingApi(request: Request, config: FundraisingConfig, fetcher: typeof fetch = fetch, action: FundraisingAction = 'fundraising'): Promise<Response> {
   if (request.method !== 'GET') return error('Method not allowed.', 405)
   if (config.demo) return error('Demo preview: no live API requests.', 503)
   const origin = request.headers.get('origin')
   if (origin && origin !== new URL(request.url).origin) return error('Origin not allowed.', 403)
   if (!validEndpoint(config.url) || config.secret.length < 32) return error('Fundraising API is not configured yet. Contact the organizer.', 503)
   try {
-    const data = await load(config, fetcher)
+    const data = await load(config, fetcher, action)
     return json({ ok: true, data })
   } catch {
     return error('Unable to reach the fundraising API. Check the Apps Script deployment and secret.', 502)
