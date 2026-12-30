@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto'
 
 import type { FundraisingConfig } from './config'
+import { personalRegion } from './region'
+import type { FundraisingViewer, RegionalCredit } from './region'
 
 type RecordData = Record<string, unknown>
 type FundraisingAction = 'fundraising' | 'dailyRecap'
@@ -58,6 +60,20 @@ function rows(value: unknown, keys: string[]): RecordData[] {
   if (!Array.isArray(value)) throw new Error('Invalid upstream data')
   return value.filter(isRecord).map(row => scalars(row, keys))
 }
+/** Older adapters and an isolated regional read failure must not break the
+ * national view. Malformed regional data is unavailable, never a zero balance.
+ */
+function regionalCredits(value: unknown): RegionalCredit[] | null {
+  if (!Array.isArray(value) || value.length > 5000) return null
+  const result: RegionalCredit[] = []
+  for (const row of value) {
+    if (!isRecord(row) || !isString(row.sr) || !row.sr.trim() || !isString(row.nn) ||
+      !row.nn.trim() || !isNumber(row.amount) || row.amount < 0) return null
+    result.push({ sr: row.sr, nn: row.nn, amount: row.amount })
+  }
+  return result
+}
+
 /** The Apps Script adapter already allowlists fields; repeat the boundary here
  * so a broader legacy response cannot disclose a raw transaction or admin data.
  */
@@ -65,7 +81,7 @@ function publicData(data: unknown): RecordData {
   if (!isRecord(data) || !isNumber(data.total)) throw new Error('Invalid fundraising total')
   return {
     ...scalars(data, ['title', 'total', 'goal', 'progress', 'mode', 'count', 'unassignedNN', 'unassignedSR', 'updatedAt']),
-    channels: rows(data.channels, ['name', 'amount', 'goal', 'progress']),
+    regionalStandings: regionalCredits(data.regionalStandings),
     nn: rows(data.nn, ['rank', 'name', 'amount']),
     subregions: rows(data.subregions, ['rank', 'name', 'amount']),
     ...(Array.isArray(data.recentDonations) ? { recentDonations: rows(data.recentDonations, ['id', 'amount', 'nn', 'sr']).slice(-60) } : {}),
@@ -148,7 +164,7 @@ async function load(config: FundraisingConfig, fetcher: typeof fetch, action: Fu
   return promise
 }
 
-export async function handleFundraisingApi(request: Request, config: FundraisingConfig, fetcher: typeof fetch = fetch, action: FundraisingAction = 'fundraising'): Promise<Response> {
+export async function handleFundraisingApi(request: Request, config: FundraisingConfig, fetcher: typeof fetch = fetch, action: FundraisingAction = 'fundraising', viewer: FundraisingViewer = { state: 'guest' }): Promise<Response> {
   if (request.method !== 'GET') return error('Method not allowed.', 405)
   if (config.demo) return error('Demo preview: no live API requests.', 503)
   const origin = request.headers.get('origin')
@@ -156,7 +172,13 @@ export async function handleFundraisingApi(request: Request, config: Fundraising
   if (!validEndpoint(config.url) || config.secret.length < 32) return error('Fundraising API is not configured yet. Contact the organizer.', 503)
   try {
     const data = await load(config, fetcher, action)
-    return json({ ok: true, data })
+    if (action === 'dailyRecap') return json({ ok: true, data })
+    // The cached result is national, never personalized. Select only the
+    // authorized member's SR *after* loading it; do not expose the full array.
+    const { regionalStandings, ...national } = data
+    return json({ ok: true, data: {
+      ...national, personalRegion: personalRegion(viewer, regionalCredits(regionalStandings)),
+    } })
   } catch {
     return error('Unable to reach the fundraising API. Check the Apps Script deployment and secret.', 502)
   }

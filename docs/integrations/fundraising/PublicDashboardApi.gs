@@ -2,7 +2,7 @@
  * Add this NEW file to the existing fundraising Apps Script project.
  * Keep Code.gs, GameDashboard.html, LiveDashboard.gs and
  * DashboardDonationEvents.gs exactly as they are.
- * This adds authenticated, read-only summary and daily-recap actions.
+ * This adds authenticated, read-only summary, regional standings and daily-recap data.
  */
 function doPost(e) {
   const json = (ok, data, message) => ContentService.createTextOutput(
@@ -21,7 +21,12 @@ function doPost(e) {
     }
     if (request.action === 'fundraising') {
       // Reuse the existing live aggregation and donation-event logic, unchanged.
-      return json(true, ymApiFundraising_(getLiveFundraisingData()));
+      const data = ymApiFundraising_(getLiveFundraisingData());
+      // Keep national data available if the additional regional read fails.
+      // This uses the full ledger, not the national top five or recent-event limit.
+      try { data.regionalStandings = ymApiRegionalStandings_(); }
+      catch (error) { data.regionalStandings = null; }
+      return json(true, data);
     }
     if (request.action === 'dailyRecap') {
       return json(true, ymApiDailyRecap_());
@@ -58,6 +63,65 @@ function ymApiFundraising_(d) {
     }));
   }
   return data;
+}
+
+
+/** Complete cross-tab of aggregate NN receipts by credited SR. A separate
+ * read leaves the organizer's existing live aggregation and viewer untouched.
+ */
+function ymApiRegionalStandings_() {
+  const id = PropertiesService.getScriptProperties().getProperty('YM_GAME_SPREADSHEET_ID');
+  if (!id) throw new Error('Fundraising dashboard not configured.');
+  const ss = SpreadsheetApp.openById(id);
+  const settings = ss.getSheetByName('Settings');
+  const ledger = ss.getSheetByName('Donations');
+  if (!settings || !ledger) throw new Error('Fundraising sheets not available.');
+  const n = ledger.getLastRow() - 1;
+  const rows = n > 0 ? ledger.getRange(2, 3, n, 3).getValues() : [];
+  return ymApiBuildRegionalStandings_(rows, settings.getRange('A18:C517').getDisplayValues());
+}
+
+/** C:E = amount, NN, SR. Resolve exactly as DashboardDonationEvents.gs does.
+ * Conflicted NN mappings require an explicit SR; unassigned receipts are not
+ * guessed. Zero-credit NNs in Settings and the app roster are also retained.
+ */
+function ymApiBuildRegionalStandings_(rows, mappingRows) {
+  const trim = v => String(v == null ? '' : v).trim();
+  const key = v => trim(v).toLowerCase();
+  const nnNames = new Map(), srNames = new Map();
+  mappingRows.forEach(row => {
+    if (trim(row[0])) nnNames.set(key(row[0]), trim(row[0]));
+    if (trim(row[2])) srNames.set(key(row[2]), trim(row[2]));
+  });
+  const canonical = (v, names) => names.get(key(v)) || trim(v);
+  const assignments = new Map(), conflicts = new Set();
+  mappingRows.forEach(row => {
+    const nn = key(row[0]), sr = canonical(row[1], srNames);
+    if (!nn || !sr || conflicts.has(nn)) return;
+    if (assignments.has(nn) && key(assignments.get(nn)) !== key(sr)) {
+      assignments.delete(nn); conflicts.add(nn);
+    } else assignments.set(nn, sr);
+  });
+  const groups = new Map();
+  function add(nn, sr, cents) {
+    if (!nn || !sr) return;
+    const k = JSON.stringify([key(sr), key(nn)]);
+    if (!groups.has(k)) groups.set(k, {sr: sr, nn: nn, cents: 0});
+    groups.get(k).cents += cents;
+  }
+  assignments.forEach((sr, nn) => add(nnNames.get(nn), sr, 0));
+  rows.forEach(row => {
+    const value = row[0];
+    if (value == null || value === '' || typeof value === 'boolean' || value instanceof Date) return;
+    const numeric = Number(value);
+    if (!Number.isFinite(numeric) || numeric <= 0) return;
+    const cents = Math.round(numeric * 100);
+    if (cents <= 0) return;
+    const nn = canonical(row[1], nnNames);
+    const sr = canonical(row[2], srNames) || assignments.get(key(nn)) || '';
+    add(nn, sr, cents);
+  });
+  return Array.from(groups.values()).map(group => ({sr: group.sr, nn: group.nn, amount: group.cents / 100}));
 }
 
 

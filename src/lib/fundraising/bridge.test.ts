@@ -130,3 +130,61 @@ describe('daily recap API boundary', () => {
     expect(blocked).not.toHaveBeenCalled()
   })
 })
+
+describe('personalized regional standings', () => {
+  const regionalSample = {
+    ...sample,
+    regionalStandings: [
+      { sr: 'New York East', nn: 'Shelter Rock', amount: 150, private: 'do not disclose' },
+      { sr: 'New York East', nn: 'NN Outside Top Five', amount: 25 },
+      { sr: 'Houston', nn: 'Shelter Rock', amount: 50 },
+      { sr: 'Houston', nn: 'Houston NN', amount: 200 },
+    ],
+  }
+  it('shares national cache but derives each member’s own ranking and zero-credit roster after caching', async () => {
+    const cfg = config()
+    const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => upstream(regionalSample))
+    const [east, houston, publicView] = await Promise.all([
+      handleFundraisingApi(get(), cfg, fetcher, 'fundraising', {
+        state: 'region', name: 'New York East', memberNN: 'Shelter Rock', roster: ['Shelter Rock', 'Jamaica'],
+      }),
+      handleFundraisingApi(get(), cfg, fetcher, 'fundraising', {
+        state: 'region', name: 'Houston', memberNN: 'Houston NN', roster: ['Houston NN'],
+      }),
+      handleFundraisingApi(get(), cfg, fetcher),
+    ])
+    expect(fetcher).toHaveBeenCalledOnce()
+    const eastData = (await east.json()).data
+    const houstonData = (await houston.json()).data
+    const guestData = (await publicView.json()).data
+    expect(eastData.personalRegion).toEqual({
+      state: 'ready', name: 'New York East', memberNN: 'Shelter Rock', total: 175,
+      rankings: [
+        { rank: 1, name: 'Shelter Rock', amount: 150 },
+        { rank: 2, name: 'NN Outside Top Five', amount: 25 },
+        { rank: 3, name: 'Jamaica', amount: 0 },
+      ],
+    })
+    expect(houstonData.personalRegion).toMatchObject({
+      state: 'ready', name: 'Houston', memberNN: 'Houston NN', total: 250,
+      rankings: [{ rank: 1, name: 'Houston NN', amount: 200 }, { rank: 2, name: 'Shelter Rock', amount: 50 }],
+    })
+    expect(guestData.personalRegion).toEqual({ state: 'guest' })
+    for (const result of [eastData, houstonData, guestData]) {
+      expect(result).not.toHaveProperty('regionalStandings')
+      expect(result).not.toHaveProperty('channels')
+      expect(result.nn).toEqual([{ rank: 1, name: 'Sample NN', amount: 150 }])
+      expect(JSON.stringify(result)).not.toContain('do not disclose')
+    }
+  })
+
+  it('does not fabricate zeros with old adapters or malformed standings', async () => {
+    for (const data of [sample, { ...sample, regionalStandings: [{ sr: 'Houston', nn: 'Houston NN', amount: -1 }] }]) {
+      const response = await handleFundraisingApi(get(), config(), vi.fn<typeof fetch>().mockResolvedValue(upstream(data)), 'fundraising', {
+        state: 'region', name: 'Houston', memberNN: 'Houston NN', roster: ['Houston NN'],
+      })
+      expect(response.status).toBe(200)
+      expect((await response.json()).data.personalRegion).toEqual({ state: 'unavailable', name: 'Houston' })
+    }
+  })
+})

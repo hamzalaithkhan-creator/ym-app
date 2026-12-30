@@ -291,29 +291,13 @@ main{display:grid;grid-template-columns:minmax(0,1.06fr) minmax(0,1fr);grid-temp
 .remaining{color:#b3cbea;font-weight:700;font-size:14px;line-height:1.3;text-align:center;max-width:100%}
 .delta{position:absolute;z-index:2;right:14px;top:12px;opacity:0;transform:translateY(4px);pointer-events:none;transition:opacity .2s,transform .2s;color:#d4e4f8;background:#22396b;border:1px solid #445f99;padding:7px 10px;border-radius:4px;font-size:12px;font-weight:700}
 .delta.show{opacity:1;transform:translateY(0)}
-.channels{grid-column:1;grid-row:2;display:flex;flex-direction:column;padding:0 19px 18px}
 .ranking{display:flex;flex-direction:column;padding:0 17px 15px}
 #nnPanel{grid-column:2;grid-row:1}
 #srPanel{grid-column:2;grid-row:2}
 .panel-head{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:51px;padding:7px 0;margin-bottom:13px;border-bottom:1px solid var(--line)}
 .panel-head h2{margin:0;font-weight:750;font-size:18px;line-height:1.2;letter-spacing:-.02em;color:#edf1f7}
 .panel-head p{color:var(--muted);font-size:11px;line-height:1.25;margin:0;text-align:right}
-.channels .panel-head>div{display:flex;align-items:baseline;justify-content:space-between;gap:10px;width:100%}
 .ranking .panel-head p{display:none}
-.channel-list{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:7px;flex:1;align-items:stretch}
-.channel{
-  --channel-color:#7d9bc1;min-width:0;display:grid;
-  grid-template-rows:auto minmax(112px,1fr) auto auto;gap:8px;text-align:center;
-  padding:7px 5px 5px;border-right:1px solid #28344d
-}
-.channel:last-child{border-right:0}
-.channel-pct{font-size:13px;color:var(--channel-color);font-weight:750;white-space:nowrap;line-height:1.15}
-.channel-track{border-radius:1px;position:relative;width:66%;height:100%;min-height:112px;margin:0 auto;display:flex;align-items:flex-end;background:#27334d;overflow:hidden}
-.channel-track::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,transparent 0 10px,#121a2a 10px 13px);pointer-events:none;z-index:1}
-.channel-fill{width:100%;height:0%;background:var(--channel-color);flex:none;transition:height .85s cubic-bezier(.2,.8,.25,1)}
-.channel-name{font-size:11px;font-weight:650;color:#bdcadc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.channel-value{font-size:13px;font-weight:750;line-height:1.15;color:#f0f3f6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.025em}
-.channel-list.empty{display:grid;place-items:center;min-height:144px;text-align:center;color:var(--muted);font-size:13px}
 .podium{display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:8px;align-items:stretch;flex:1;min-height:143px;margin:0 0 12px}
 .podium-spot{
   --metal:var(--silver);--metal-bg:#1c2740;position:relative;display:flex;flex-direction:column;
@@ -355,8 +339,6 @@ main{display:grid;grid-template-columns:minmax(0,1.06fr) minmax(0,1fr);grid-temp
   .hero{padding:25px 28px;gap:26px}.total{font-size:68px;margin-bottom:27px}.goal-number{font-size:26px}
   .ring{width:min(100%,217px);padding:13px}.ring-value{font-size:51px}.ring-label{font-size:12px}.remaining{font-size:15px}
   .panel-head{min-height:58px;margin-bottom:15px}.panel-head h2{font-size:21px}
-  .channels{padding:0 22px 21px}.channel-list{gap:9px}.channel{padding:8px 6px 7px}
-  .channel-track{min-height:152px}.channel-pct{font-size:15px}.channel-name{font-size:12px}.channel-value{font-size:15px}
   .ranking{padding:0 20px 19px}.podium{min-height:178px;margin-bottom:14px;gap:11px}
   .podium-spot{gap:10px;min-height:168px;padding:15px 9px}.medallion{width:40px}.first .medallion{width:46px}
   .rank-name{font-size:17px}.first .rank-name{font-size:19px}.rank-amount{font-size:23px}.first .rank-amount{font-size:29px}
@@ -367,8 +349,6 @@ main{display:grid;grid-template-columns:minmax(0,1.06fr) minmax(0,1fr);grid-temp
   main{grid-template-rows:minmax(232px,auto) minmax(283px,auto)}
   .hero{padding:18px 17px;gap:14px}.total{font-size:46px;margin:8px 0 20px}.ring{width:min(100%,145px);padding:9px}.ring-value{font-size:35px}.remaining{font-size:12px}
   .panel-head{min-height:43px;margin-bottom:9px;padding:6px 0}.panel-head h2{font-size:17px}
-  .channels{padding:0 12px 13px}.channel-list{gap:4px}.channel{padding:5px 3px 4px;gap:6px}
-  .channel-track{min-height:86px}.channel-value{font-size:12px}.channel-name{font-size:10px}
   .ranking{padding:0 12px 10px}.podium{gap:7px;min-height:114px;margin-bottom:9px}
   .podium-spot{min-height:113px;padding:7px 5px 9px;gap:5px}
   .medallion{width:28px;font-size:15px}.first .medallion{width:34px;font-size:18px}
@@ -381,8 +361,6 @@ main{display:grid;grid-template-columns:minmax(0,1.06fr) minmax(0,1fr);grid-temp
   main{grid-template-rows:minmax(244px,auto) minmax(360px,auto)}
   .hero{padding:17px 13px;gap:13px;grid-template-columns:minmax(0,1.35fr) minmax(103px,.7fr)}.total{font-size:38px;margin-bottom:18px}
   .ring{width:min(100%,132px);padding:9px}.ring-value{font-size:30px}.goal-number{font-size:17px}
-  .channels{padding:0 12px 11px}.channel-list{grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
-  .channel{grid-template-rows:auto minmax(63px,1fr) auto auto;gap:5px;padding:5px 4px}.channel-track{min-height:63px;width:45%}
   .panel-head h2{font-size:16px}.panel-head p{font-size:10px}
   .ranking{padding:0 12px 12px}.podium{gap:6px}
   .podium-spot{padding:10px 5px}.rank-name{font-size:13px}.first .rank-name{font-size:14px}
@@ -391,9 +369,7 @@ main{display:grid;grid-template-columns:minmax(0,1.06fr) minmax(0,1fr);grid-temp
 @media(max-width:860px){
   .shell{padding:13px 15px 12px}.topbar{padding-bottom:12px;margin-bottom:13px}
   main{display:flex;flex-direction:column;gap:13px}
-  .hero{min-height:230px;padding:19px 20px}.total{font-size:47px}.ring{width:min(100%,165px)}
-  .channels{padding:0 14px 16px}.channel-list{grid-template-columns:repeat(8,minmax(0,1fr))}
-  .channel-track{min-height:110px}.channel-pct,.channel-value{font-size:13px}.rank-name{font-size:15px}
+  .hero{min-height:230px;padding:19px 20px}.total{font-size:47px}.ring{width:min(100%,165px)}.rank-name{font-size:15px}
   .ranking{padding:0 14px 14px}.podium{min-height:146px}.rank-amount{font-size:22px}.first .rank-amount{font-size:25px}
 }
 @media(max-width:560px){
@@ -404,9 +380,6 @@ main{display:grid;grid-template-columns:minmax(0,1.06fr) minmax(0,1fr);grid-temp
   .eyebrow{font-size:12px}.total{font-size:32px;letter-spacing:-.035em;margin:6px 0 18px}.goal-line{gap:6px;font-size:11px}.goal-number{font-size:16px}
   .ring{width:min(100%,113px);padding:8px}.ring-value{font-size:29px}.ring-label{font-size:9px}
   .remaining{font-size:10px}.panel-head{min-height:43px;margin-bottom:9px}.panel-head h2{font-size:16px}.panel-head p{font-size:10px}
-  .channel-list{grid-template-columns:repeat(4,minmax(0,1fr));gap:13px 7px}
-  .channel{grid-template-rows:auto minmax(90px,1fr) auto auto;gap:6px;text-align:center}
-  .channel:nth-child(4n){border-right:0}.channel-track{min-height:90px}.channel-pct,.channel-value{font-size:12px}
   .ranking{padding:0 10px 11px}.podium{gap:6px;min-height:133px}
   .podium-spot{padding:9px 5px;min-height:125px;gap:6px}.medallion{width:29px;font-size:16px}.first .medallion{width:34px;font-size:19px}
   .rank-name,.first .rank-name{font-size:12px}.rank-amount{font-size:15px}.first .rank-amount{font-size:18px}
@@ -417,7 +390,7 @@ main{display:grid;grid-template-columns:minmax(0,1.06fr) minmax(0,1fr);grid-temp
   .hero{padding:13px 9px;gap:9px}.total{font-size:27px}.ring{padding:7px}.ring-value{font-size:25px}
   .rank-amount{font-size:13px}.first .rank-amount{font-size:15px}
 }
-@media(min-width:1121px){.channel-list.many-channels{grid-template-columns:repeat(9,minmax(0,1fr))}}
+@media(min-width:1121px){}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 
 /* Game-day art direction. All figures, labels and state come from the existing app. */
@@ -485,22 +458,6 @@ main{gap:var(--gap)}
 .panel-head h2{font-family:var(--display);font-style:italic;font-weight:700;text-transform:uppercase;font-size:27px;line-height:1;letter-spacing:.015em;color:#f1f5f9}
 .panel-head h2::first-letter{color:var(--text)}
 .panel-head p{color:#a2b6d0;font-size:11px;font-weight:400}
-.channels{padding-left:15px;padding-right:15px}
-.channel-list{gap:7px}
-.channel{position:relative;border:1px solid color-mix(in srgb,var(--channel-color) 32%,#2d3b58);background:linear-gradient(180deg,color-mix(in srgb,var(--channel-color) 9%,#0b1222),#0f1727 46%,#0a101c);padding:9px 5px 7px;gap:7px}
-.channel::before{content:"";position:absolute;top:0;left:0;right:0;height:2px;background:var(--channel-color);opacity:.72}
-.channel:hover{border-color:var(--channel-color)}
-.channel:last-child{border-right:1px solid color-mix(in srgb,var(--channel-color) 32%,#2d3b58)}
-.channel-pct{font-family:var(--stat);font-weight:700;font-size:20px;color:var(--channel-color)}
-.channel-track{width:70%;min-height:100px;margin:0 auto;background:linear-gradient(90deg,#1a2640,#2b3854 70%,#1d2841);border:1px solid color-mix(in srgb,var(--channel-color) 32%,#2f3d5b);border-radius:0;box-shadow:inset 0 2px 8px #0008}
-.channel-track::after{background:repeating-linear-gradient(0deg,transparent 0 9px,#090f1c 9px 12px)}
-.channel-fill{background:linear-gradient(90deg,color-mix(in srgb,var(--channel-color) 68%,#14203b),var(--channel-color) 63%,color-mix(in srgb,var(--channel-color) 76%,#fff));box-shadow:inset 1px 0 0 #ebf2fc4d,0 0 14px color-mix(in srgb,var(--channel-color) 23%,transparent)}
-.channel-name{font-family:var(--stat);font-weight:700;text-transform:uppercase;font-size:14px;padding:5px 1px 4px;color:#eaeff6;letter-spacing:.02em;border-top:1px solid color-mix(in srgb,var(--channel-color) 60%,#2b3854);background:linear-gradient(90deg,color-mix(in srgb,var(--channel-color) 20%,#131c2f),#101727)}
-.channel-value{font-family:var(--stat);font-size:17px;font-weight:700;letter-spacing:-.01em;color:#f3f6fa}
-.channel.is-gaining{animation:channel-boost .8s ease-out}
-.channel.is-gaining .channel-fill::before{content:"";position:absolute;inset:0;background:linear-gradient(0deg,transparent 35%,#fff9 50%,transparent 75%);animation:channel-sweep .8s ease-out both}
-@keyframes channel-sweep{from{transform:translateY(100%)}to{transform:translateY(-100%)}}
-@keyframes channel-boost{0%,100%{border-color:color-mix(in srgb,var(--channel-color) 32%,#2d3b58)}35%{border-color:var(--channel-color)}}
 .ranking{background:linear-gradient(145deg,#131d33f9,#111826f8 55%,#0e131ff6);padding-left:16px;padding-right:16px}
 .podium{grid-template-columns:1.13fr 1fr 1fr;gap:9px;align-items:stretch;margin-top:1px}
 .podium-spot{
@@ -542,7 +499,7 @@ main{gap:var(--gap)}
 @media(min-width:1500px){
  .topbar{min-height:72px;padding:8px 19px 13px}.identity h1{font-size:48px}
  .hero{padding:27px 29px 25px}.total{font-size:82px;margin:15px 0 32px}.eyebrow{font-size:26px}.goal-line{font-size:23px}.goal-number{font-size:33px}.ring{width:min(100%,226px);padding:16px}.ring-value{font-size:67px}.remaining{font-size:20px}
- .panel-head h2{font-size:30px}.channel-pct{font-size:24px}.channel-name{font-size:16px}.channel-value{font-size:20px}
+ .panel-head h2{font-size:30px}
  .podium-spot{gap:11px;padding:16px 10px 13px}.medallion{width:51px;height:54px;font-size:33px}.first .medallion{width:62px;height:65px;font-size:39px}
  .rank-name{font-size:19px}.first .rank-name{font-size:21px}.rank-amount{font-size:30px}.first .rank-amount{font-size:35px}.place-amount{font-size:23px}
 }
@@ -551,7 +508,6 @@ main{gap:var(--gap)}
  .hero{padding:16px 17px;gap:13px}.eyebrow{font-size:19px}.total{font-size:58px;margin:10px 0 18px}.goal-line{font-size:17px;margin-bottom:9px}.goal-number{font-size:23px}
  .ring{width:min(100%,151px);padding:10px;outline-offset:3px}.ring-value{font-size:43px}.ring-label{font-size:11px}.remaining{font-size:14px}
  .panel-head h2{font-size:24px}.panel-head{margin-bottom:8px;min-height:43px}
- .channels{padding:0 11px 10px}.channel-list{gap:5px}.channel{padding:6px 3px;gap:6px}.channel-track{min-height:85px}.channel-pct{font-size:17px}.channel-name{font-size:12px}.channel-value{font-size:15px}
  .ranking{padding:0 12px 10px}.podium{gap:7px}.podium-spot{padding:7px 5px 9px;gap:5px}
  .medallion{width:35px;height:38px;font-size:24px}.first .medallion{width:41px;height:44px;font-size:28px}
  .rank-name{font-size:13px;min-height:2em}.first .rank-name{font-size:15px}.rank-amount{font-size:22px;padding:3px 1px 4px}.first .rank-amount{font-size:26px}
@@ -560,14 +516,14 @@ main{gap:var(--gap)}
 @media(min-width:861px) and (max-width:1120px){
  .identity h1{font-size:34px}.hero{padding:17px 13px;gap:13px}.eyebrow{font-size:18px}.total{font-size:47px}.goal-line{font-size:17px}.goal-number{font-size:22px}
  .ring{width:min(100%,134px);padding:9px}.ring-value{font-size:39px}.remaining{font-size:14px}
- .panel-head h2{font-size:22px}.channels{padding:0 11px 11px}.channel-track{min-height:65px;width:50%}.channel-pct{font-size:17px}.channel-name{font-size:12px}.channel-value{font-size:15px}
+ .panel-head h2{font-size:22px}
  .ranking{padding:0 12px 12px}.podium{gap:7px}.medallion{width:35px;height:39px;font-size:23px}.first .medallion{width:43px;height:46px;font-size:29px}
  .rank-name{font-size:13px}.first .rank-name{font-size:15px}.rank-amount{font-size:20px}.first .rank-amount{font-size:24px}
 }
 @media(max-width:860px){
  .shell{padding:13px 15px}.topbar{min-height:55px;padding:8px 10px 10px;margin-bottom:12px}.identity h1{font-size:32px}
  .hero{padding:18px 18px;gap:16px}.total{font-size:57px}.ring{width:min(100%,165px);padding:11px}.ring-value{font-size:49px}.remaining{font-size:16px}
- .panel-head h2{font-size:24px}.channel-pct{font-size:18px}.channel-name{font-size:12px}.channel-value{font-size:16px}
+ .panel-head h2{font-size:24px}
  .rank-amount{font-size:25px}.first .rank-amount{font-size:30px}
 }
 @media(max-width:560px){
@@ -577,8 +533,6 @@ main{gap:var(--gap)}
  .total{font-size:39px;letter-spacing:-.012em;margin:8px 0 16px}.goal-line{font-size:13px;margin-bottom:7px;gap:7px}.goal-number{font-size:18px}
  #mainTrack{height:12px}.ring{width:min(100%,112px);padding:8px;outline-offset:3px}.ring-value{font-size:33px}.ring-label{font-size:9px}.remaining{padding:5px;font-size:11px}
  .panel-head h2{font-size:21px}.panel-head{min-height:43px;margin-bottom:9px}.panel-head p{font-size:10px}
- .channels{padding:0 10px 11px}.channel-list{gap:8px 7px}.channel{padding:7px 4px}.channel-track{min-height:89px;width:65%}.channel-pct{font-size:17px}.channel-name{font-size:12px}.channel-value{font-size:15px}
- .channel:nth-child(4n){border-right:1px solid color-mix(in srgb,var(--channel-color) 32%,#2d3b58)}
  .ranking{padding:0 10px 11px}.podium{gap:6px}.podium-spot{padding:9px 5px;gap:6px;min-height:132px}
  .medallion{width:33px;height:36px;font-size:22px}.first .medallion{width:39px;height:43px;font-size:27px}
  .rank-name,.first .rank-name{font-size:12px}.rank-amount{font-size:18px}.first .rank-amount{font-size:22px}
@@ -597,31 +551,6 @@ main{gap:var(--gap)}
 .goal-state{font-family:var(--stat);font-size:15px;letter-spacing:.035em;color:#ffe8af;background:#634c23;border:1px solid #e5c67f;padding:3px 7px;text-transform:uppercase}
 .goal-state[hidden]{display:none}
 .total{font-variant-numeric:tabular-nums;margin-bottom:18px}
-/* A true horizontal attribute view; each channel gets its own broad meter.
-   8 columns in the original made small amounts impossible to distinguish. */
-.channels .panel-head>div{align-items:center}
-.channels .panel-head p{max-width:46%;line-height:1.25;text-wrap:balance}
-.channel-list,.channel-list.many-channels{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 13px;align-content:start;align-items:stretch}
-.channel{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto auto;column-gap:8px;row-gap:6px;
- padding:11px 11px 9px;text-align:left;min-width:0;min-height:80px;align-items:center;
- background:linear-gradient(105deg,color-mix(in srgb,var(--channel-color) 7%,#0d1525),#121a2c 76%,#0f1626);border:1px solid color-mix(in srgb,var(--channel-color) 23%,#2e3c5c)}
-.channel::before{height:1px;opacity:.6}
-.channel-name{grid-area:1/1;font-family:"Arena Body",sans-serif;font-size:13px;font-weight:700;color:#d8dfe8;display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;text-overflow:ellipsis}
-.channel-name::before{content:"";width:8px;height:8px;flex:0 0 8px;background:var(--channel-color);transform:skewX(-12deg)}
-.channel-value{grid-area:1/2;font-family:var(--stat);font-size:22px;line-height:1;letter-spacing:0;color:#f0f3f8;text-align:right}
-.channel-track{grid-area:2/1/3/2;width:100%;height:14px;min-height:14px;margin:0;display:block;background:#1f2c47;border:1px solid #41547d;transform:skewX(-8deg);overflow:hidden}
-.channel-track::after{background:repeating-linear-gradient(90deg,transparent 0 12px,#0d1525b0 12px 14px);z-index:2}
-.channel-fill{height:100%;width:0%;transition:width .95s cubic-bezier(.15,.82,.2,1);background:linear-gradient(180deg,color-mix(in srgb,var(--channel-color) 72%,white),var(--channel-color) 40%,color-mix(in srgb,var(--channel-color) 65%,#151f34));position:relative}
-.channel-fill::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#fff5,transparent 34%);pointer-events:none}
-.channel-pct{grid-area:2/2;font-family:var(--stat);font-size:15px;line-height:1;color:var(--channel-color);text-align:right}
-.channel-gain{grid-area:3/1/4/3;min-height:13px;line-height:1.1;font-size:11px;font-weight:700;color:#bed5f4;text-align:right;opacity:0;transition:opacity .25s}
-.channel.is-gaining{border-color:var(--channel-color);background:linear-gradient(115deg,color-mix(in srgb,var(--channel-color) 20%,#131c2f),#11192b);animation:channel-awake .75s ease-out both}
-.channel.is-gaining .channel-gain{opacity:1}
-.channel.is-gaining .channel-fill::before{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 25%,#fff9 50%,transparent 75%);animation:meter-shine .8s ease-out both;z-index:3}
-.channel.is-gaining .channel-value{color:var(--channel-color);animation:score-rise .8s ease-out}
-.channel:hover{border-color:var(--channel-color)}
-.channel-list.empty{grid-template-columns:1fr;align-content:center}
-@keyframes channel-awake{0%{outline:2px solid var(--channel-color);outline-offset:-1px}100%{outline:1px solid transparent;outline-offset:0}}
 /* Permanent earned state plus transient screen impact. No repeating ambient effects. */
 .hero.goal-broken{background:linear-gradient(130deg,#3b3422,#1b253c 46%,#0d172c 83%);border-color:#d6b875}
 .hero.goal-broken .total{color:#ffe7a1;text-shadow:0 3px 18px #000a}
@@ -649,11 +578,11 @@ main{gap:var(--gap)}
 @keyframes shard-out{0%{transform:none;opacity:1}18%{transform:translate(calc(var(--x)*.035),calc(var(--y)*.035));opacity:1}100%{transform:translate(var(--x),var(--y)) rotate(var(--r));opacity:0}}
 @keyframes score-slam{0%{transform:scale(1.75);opacity:0;filter:blur(7px)}25%{opacity:1;filter:none}53%{transform:scale(.93);opacity:1}73%{transform:scale(1.025)}100%{transform:scale(1);opacity:1;filter:none}}
 @keyframes break-curtain{0%{opacity:0}6%,85%{opacity:1}100%{opacity:0}}
-@media(min-width:1500px){.channel{min-height:92px;padding:13px 14px 11px;row-gap:7px}.channel-value{font-size:26px}.channel-track{height:17px;min-height:17px}.channel-name{font-size:15px}.channel-pct{font-size:17px}}
-@media(min-width:1121px) and (max-height:800px){.hero{row-gap:10px}.channel{min-height:68px;padding:7px 9px 5px;row-gap:5px}.channel-list{gap:7px 10px}.channel-value{font-size:20px}.channel-track{height:12px;min-height:12px}}
-@media(min-width:861px) and (max-width:1120px){.channel{padding:8px;column-gap:6px}.channel-name{font-size:12px}.channel-value{font-size:19px}.channel-pct{font-size:13px}.channel-list{gap:9px}}
-@media(max-width:560px){.hero{row-gap:10px;column-gap:10px}.goal-state{font-size:11px}.channel-list,.channel-list.many-channels{grid-template-columns:1fr;gap:8px}.channel{min-height:67px;row-gap:5px;padding:8px 11px 6px}.channel-name{font-size:13px}.channel-value{font-size:22px}.channel-pct{font-size:15px}.channel-track{height:13px;min-height:13px}.channels .panel-head>div{align-items:flex-start}.channels .panel-head p{max-width:42%}.break-score{padding:24px 5px 30px}.break-title{font-size:clamp(34px,10.5vw,58px)}.break-number{font-size:clamp(38px,12vw,62px)}.topbar:has(.demo-button:not([hidden])) .controls{flex-wrap:wrap;flex-shrink:1}}
-@media(prefers-reduced-motion:reduce){.break-fragments{display:none}.break-overlay.playing,.break-score{animation:none!important;transform:none!important;opacity:1!important;filter:none!important}.channel.is-gaining{outline:1px solid var(--channel-color)}}
+@media(min-width:1500px){}
+@media(min-width:1121px) and (max-height:800px){.hero{row-gap:10px}}
+@media(min-width:861px) and (max-width:1120px){}
+@media(max-width:560px){.hero{row-gap:10px;column-gap:10px}.goal-state{font-size:11px}.break-score{padding:24px 5px 30px}.break-title{font-size:clamp(34px,10.5vw,58px)}.break-number{font-size:clamp(38px,12vw,62px)}.topbar:has(.demo-button:not([hidden])) .controls{flex-wrap:wrap;flex-shrink:1}}
+@media(prefers-reduced-motion:reduce){.break-fragments{display:none}.break-overlay.playing,.break-score{animation:none!important;transform:none!important;opacity:1!important;filter:none!important}}
 
 
 /* Temporary notification; no layout shift and no persistent donation section. */
@@ -698,12 +627,6 @@ body::before{background:linear-gradient(180deg,rgba(10,24,52,.30),rgba(7,16,34,.
 .ring-inner{background:radial-gradient(ellipse at 50% 40%,#274978,#152b49 70%);border-color:#739ecf}
 .ring-label{color:#c0d6f0}
 .remaining{color:#d5eaff;background:#223f65;border-color:#6f96c4}
-.channel{background:linear-gradient(105deg,color-mix(in srgb,var(--channel-color) 8%,#101f37),#152743 76%,#112039);border-color:color-mix(in srgb,var(--channel-color) 24%,#34537e)}
-.channel-track{background:#2b405f;border-color:#5d799f}
-.channel-name{background:none;border-top:0;color:#e8f1ff}
-.channel-value{color:#f4f8ff}
-.channel-gain{color:#cce8ff}
-.channel.is-gaining{background:linear-gradient(115deg,color-mix(in srgb,var(--channel-color) 21%,#1a2d4c),#152743);border-color:var(--channel-color)}
 .podium-spot:not(.first):not(.third){--metal:#ccd8e9;--metal-dim:#8295b2;--metal-bg:#2b3e59}
 .place-row{background:linear-gradient(90deg,#29476e,#162b49 61%,#17273f);border-color:#55759f}
 .place-num{color:#d3e5ff;background:#31527d;border-right-color:#6b8eb8}
@@ -803,6 +726,44 @@ body::before{background:linear-gradient(180deg,rgba(10,24,52,.30),rgba(7,16,34,.
  .recap-continue{width:100%}
 }
 @media(prefers-reduced-motion:reduce){.daily-recap *{animation:none!important;transition:none!important}}
+
+/* Personalized SR board: compact, ranked rows instead of payment statistics. */
+.region-panel{grid-column:1;grid-row:2;padding:0 16px 14px;display:flex;flex-direction:column;align-self:stretch}
+.region-head{gap:12px;align-items:center;justify-content:space-between;margin-bottom:10px}
+.region-heading{min-width:0}
+.region-head h2{overflow-wrap:anywhere;text-transform:none}
+.region-head p{margin:5px 0 0;color:var(--muted);text-align:left;font-size:12px;line-height:1.3;font-weight:600}
+.region-total{flex:none;min-width:0;display:grid;text-align:right;gap:2px}
+.region-total>span{font-size:11px;color:var(--muted);font-weight:650}
+.region-total>strong{font-family:var(--display);font-size:24px;line-height:1.1;font-style:italic;color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap}
+.region-columns,.region-row{display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:12px}
+.region-columns{padding:0 10px 7px;font-size:11px;font-weight:650;color:var(--muted)}
+.region-columns span:last-child{text-align:right}
+.region-rows{list-style:none;display:grid;gap:4px;padding:0;margin:0}
+.region-row{position:relative;min-width:0;min-height:39px;border:1px solid var(--line);background:var(--panel-alt);padding:6px 10px}
+.region-row.own{background:#25466c;border-color:var(--accent)}
+.region-position{font-family:var(--display);font-size:23px;font-weight:700;font-style:italic;line-height:1;text-align:center;color:var(--muted);font-variant-numeric:tabular-nums}
+.region-row[data-rank="1"] .region-position{color:var(--gold)}
+.region-row[data-rank="2"] .region-position{color:var(--silver)}
+.region-row[data-rank="3"] .region-position{color:var(--bronze)}
+.region-name-wrap{min-width:0;display:flex;flex-direction:column;gap:4px}
+.region-name-line{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;min-width:0}
+.region-name{font-size:13px;line-height:1.25;font-weight:700;overflow-wrap:anywhere}
+.region-own-label{color:#c2e1ff;font-size:11px;line-height:1.25;font-weight:650;white-space:nowrap}
+.region-rail{display:block;width:100%;height:3px;background:var(--track);overflow:hidden}
+.region-bar{display:block;height:100%;background:var(--accent);width:0;transition:width .45s cubic-bezier(.2,.8,.25,1)}
+.region-amount{font-family:var(--display);font-size:20px;font-style:italic;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2;white-space:nowrap;text-align:right}
+.region-state{min-height:100px;display:flex;flex:1;flex-direction:column;justify-content:center;align-items:flex-start;gap:12px;padding:12px 0;color:var(--muted);font-size:13px;line-height:1.5}
+.region-state.error{color:#ffce93}
+.region-state a{color:var(--accent);font-weight:700;text-decoration:underline;text-underline-offset:3px;min-height:44px;display:inline-flex;align-items:center}
+.region-state a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.region-skeleton{width:100%;display:grid;gap:5px}
+.region-skeleton i{height:36px;background:var(--panel-alt);border:1px solid var(--line)}
+.region-panel [hidden]{display:none!important}
+@media(min-width:861px){#srPanel{align-self:start;min-height:310px}}
+@media(max-width:860px){.region-panel{padding:0 14px 14px}.region-row{min-height:44px}}
+@media(max-width:560px){.region-panel{padding:0 10px 12px}.region-head h2{font-size:22px;line-height:1.08}.region-total>strong{font-size:21px}.region-columns,.region-row{grid-template-columns:31px minmax(0,1fr) auto;gap:7px;padding-left:7px;padding-right:7px}.region-amount{font-size:19px}.region-name{font-size:13px}.region-position{font-size:20px}.region-head p{font-size:11px}.region-name-line{gap:2px 5px}}
+@media(prefers-reduced-motion:reduce){.region-bar{transition:none}}
 </style>
 </head>
 <body>
@@ -861,19 +822,30 @@ body::before{background:linear-gradient(180deg,rgba(10,24,52,.30),rgba(7,16,34,.
     </section>
 
     <div class="lower">
-      <section class="channels panel" aria-labelledby="paymentsTitle">
-        <div class="panel-head"><div><h2 id="paymentsTitle">Payment channels</h2><p id="modeLabel">Contribution to overall goal</p></div></div>
-        <div id="channels" class="channel-list"></div>
+      <section class="region-panel panel" aria-labelledby="regionTitle">
+        <div class="panel-head region-head">
+          <div class="region-heading"><h2 id="regionTitle">Your subregion</h2><p>NeighborNet rankings</p></div>
+          <div id="regionTotalGroup" class="region-total" hidden><span>NN total</span><strong id="regionTotal">—</strong></div>
+        </div>
+        <div id="regionState" class="region-state" role="status">
+          <span id="regionMessage">Loading your subregion…</span>
+          <div id="regionSkeleton" class="region-skeleton" aria-hidden="true"><i></i><i></i><i></i></div>
+          <a id="regionSignIn" href="/login/?next=%2Ffundraising%2F" hidden>Sign in to YM</a>
+        </div>
+        <div id="regionResults" hidden>
+          <div class="region-columns" aria-hidden="true"><span>Rank</span><span>NeighborNet</span><span>Raised</span></div>
+          <ol class="region-rows" id="regionRows" aria-label="Subregion NeighborNet standings"></ol>
+        </div>
       </section>
 
       <section id="nnPanel" class="ranking panel" aria-labelledby="nnTitle">
-        <div class="panel-head"><div><h2 id="nnTitle">NN rankings</h2></div></div>
+        <div class="panel-head"><div><h2 id="nnTitle">National NN rankings</h2></div></div>
         <div class="podium" id="nnPodium"></div>
         <div class="place-list" id="nnPlaces"></div>
       </section>
 
       <section id="srPanel" class="ranking panel" aria-labelledby="srTitle">
-        <div class="panel-head"><div><h2 id="srTitle">Subregional rankings</h2></div></div>
+        <div class="panel-head"><div><h2 id="srTitle">National SR rankings</h2></div></div>
         <div class="podium" id="srPodium"></div>
         <div class="place-list" id="srPlaces"></div>
       </section>
@@ -1141,14 +1113,10 @@ const currency = new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',
 const headlineCurrency = new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:2,maximumFractionDigits:2});
 const percent = p => typeof p==='number' && Number.isFinite(p) ? Math.round(p*100)+'%' : '—';
 const amount = n => currency.format(Number(n)||0);
-const channelPercent = p => {if(typeof p!=='number'||!Number.isFinite(p))return '—';const pct=p*100;return pct>0&&pct<0.1?'<0.1%':(Math.round(pct*10)/10)+'%';};
 const safe = n => Number.isFinite(Number(n)) ? Number(n) : 0;
-const channelColors=['#9fb8ff','#78cfff','#e4efff','#8da8ff','#67b8fc','#b8d4f4','#75b0f8','#c4d0e3','#aab8e9'];
-const colorsByMethod={zelle:'#9fb8ff',cash:'#78cfff',square:'#e4efff',stripe:'#8da8ff',paypal:'#67b8fc',check:'#b8d4f4',venmo:'#75b0f8',other:'#c4d0e3'};
 let prevTotal=null, prevGoal=null, prevCount=null, timer=null, alertTimer=null, deltaTimer=null, breakTimer=null;
 const celebratedGoals=new Set();
 const anims=new WeakMap(), rankSignatures={}, rankNames={};
-const modeText={'Overall goal':'Contribution to overall goal','Method goals':'Progress toward individual goals','Share of total':'Share of total raised'};
 
 function setText(id,val){$(id).textContent=val;}
 function setProgress(trackId,fillId,p){
@@ -1178,49 +1146,87 @@ function make(tag,className,text){
  const el=document.createElement(tag);if(className)el.className=className;if(text!==undefined)el.textContent=text;return el;
 }
 
-const channelNodes=new Map();
-function renderChannels(channels){
- const seen=new Set(), container=$('channels');
- const previousEmpty=container.querySelector('.channels-empty');
- if(previousEmpty)previousEmpty.remove();
- container.classList.toggle('empty',channels.length===0);
- if(!channels.length){
-  channelNodes.forEach(node=>node.wrapper.remove());channelNodes.clear();
-  container.append(make('div','channels-empty','No payment channels configured.'));
+const regionNodes=new Map();
+let regionSignature='',regionIdentity='',regionLoaded=false;
+const regionKey=value=>String(value??'').trim().toLowerCase();
+function clearRegion(){
+ regionNodes.forEach(node=>{
+  const running=anims.get(node.value);if(running?.raf)cancelAnimationFrame(running.raf);
+  node.row.remove();
+ });
+ regionNodes.clear();regionIdentity='';
+ const totalAnimation=anims.get($('regionTotal'));
+ if(totalAnimation?.raf)cancelAnimationFrame(totalAnimation.raf);
+ anims.delete($('regionTotal'));
+}
+function regionMessage(state,message){
+ $('regionState').hidden=false;
+ $('regionResults').hidden=true;$('regionTotalGroup').hidden=true;
+ $('regionSkeleton').hidden=state!=='loading';
+ $('regionSignIn').hidden=state!=='guest';
+ $('regionState').classList.toggle('error',state==='unavailable');
+ setText('regionMessage',message);
+}
+function renderPersonalRegion(region){
+ region=region||{state:'unavailable'};
+ const signature=JSON.stringify(region);
+ if(regionSignature===signature)return;
+ regionSignature=signature;regionLoaded=true;
+ setText('regionTitle',region.name||'Your subregion');
+ if(region.state!=='ready'){
+  clearRegion();
+  const messages={
+   guest:'Sign in to see the NN rankings for your subregion.',
+   unassigned:'No subregion is linked to your YM membership yet. Contact your coordinator to update your placement.',
+   unavailable:'Subregion standings are temporarily unavailable. Retrying automatically.'
+  };
+  regionMessage(region.state,messages[region.state]||messages.unavailable);
   return;
  }
- channels.forEach((c,i)=>{
-  const key=String(c.name);seen.add(key);
-  let node=channelNodes.get(key);
+ const identity=regionKey(region.name);
+ if(regionIdentity!==identity){clearRegion();regionIdentity=identity;}
+ const list=Array.isArray(region.rankings)?region.rankings:[];
+ if(!list.length){regionMessage('empty','No NeighborNets are listed for this subregion yet.');return;}
+ $('regionState').hidden=true;$('regionResults').hidden=false;$('regionTotalGroup').hidden=false;
+ const totalNode=$('regionTotal'),total=safe(region.total),totalAnim=anims.get(totalNode);
+ if(!totalAnim){totalNode.textContent=amount(total);anims.set(totalNode,{value:total,raf:0});}
+ else if(totalAnim.value!==total)animateNumber(totalNode,total,currency,420);
+ const container=$('regionRows'),own=regionKey(region.memberNN),max=Math.max(0,...list.map(r=>safe(r.amount)));
+ const oldPositions=new Map([...regionNodes].map(([k,n])=>[k,n.row.getBoundingClientRect().top]));
+ const seen=new Set();
+ list.forEach(item=>{
+  const k=regionKey(item.name);seen.add(k);
+  let node=regionNodes.get(k);
   if(!node){
-   const wrapper=make('div','channel');
-   const pct=make('div','channel-pct','—');
-   const track=make('div','track channel-track'),fill=make('div','fill channel-fill');
-   track.setAttribute('role','progressbar');track.setAttribute('aria-label',key+' progress');track.setAttribute('aria-valuemin','0');track.setAttribute('aria-valuemax','100');
-   track.append(fill);
-   const name=make('div','channel-name',key);name.title=key;
-   const value=make('div','channel-value',amount(0)), gain=make('div','channel-gain','');wrapper.append(name,value,track,pct,gain);
-   node={wrapper,value,fill,pct,track,gain};channelNodes.set(key,node);
+   const row=make('li','region-row'),position=make('span','region-position');
+   const wrap=make('div','region-name-wrap'),line=make('div','region-name-line');
+   const name=make('span','region-name'),label=make('span','region-own-label','Your NN');
+   line.append(name,label);
+   const rail=make('span','region-rail'),bar=make('span','region-bar');
+   rail.setAttribute('aria-hidden','true');rail.append(bar);wrap.append(line,rail);
+   const value=make('span','region-amount');row.append(position,wrap,value);
+   node={row,position,name,label,value,bar,amount:null};regionNodes.set(k,node);
   }
-  node.wrapper.style.setProperty('--channel-color',colorsByMethod[key.toLowerCase()]||channelColors[i%channelColors.length]);
-  container.append(node.wrapper);
-  const nextAmount=safe(c.amount);
-  if(node.lastAmount!==undefined&&nextAmount>node.lastAmount){
-   node.wrapper.classList.remove('is-gaining');void node.wrapper.offsetWidth;node.wrapper.classList.add('is-gaining');
-   node.gain.textContent='+'+amount(nextAmount-node.lastAmount)+' raised';
-   clearTimeout(node.gainTimer);node.gainTimer=setTimeout(()=>node.wrapper.classList.remove('is-gaining'),6500);
-  }
-  node.lastAmount=nextAmount;
-  node.value.textContent=amount(nextAmount);node.value.title=amount(nextAmount);
-  node.pct.textContent=channelPercent(c.progress);
-  const ratio=Math.min(100,Math.max(0,safe(c.progress)*100));
-  node.track.setAttribute('aria-valuenow',String(Math.round(ratio)));
-  node.track.setAttribute('aria-valuetext',channelPercent(c.progress));
-  node.fill.style.width=ratio+'%';
+  const isOwn=Boolean(own&&k===own),raised=safe(item.amount);
+  node.row.classList.toggle('own',isOwn);node.label.hidden=!isOwn;
+  node.row.dataset.rank=String(item.rank);node.position.textContent=String(item.rank);
+  node.name.textContent=item.name;
+  if(node.amount===null){node.value.textContent=amount(raised);anims.set(node.value,{value:raised,raf:0});}
+  else if(node.amount!==raised)animateNumber(node.value,raised,currency,420);
+  node.amount=raised;node.bar.style.width=(max>0?100*raised/max:0)+'%';
+  container.append(node.row);
  });
- // An additional unmapped method can appear if the payment ledger has unknown channels.
- container.classList.toggle('many-channels',channels.length>8);
- channelNodes.forEach((node,k)=>{if(!seen.has(k)){node.wrapper.remove();channelNodes.delete(k)}});
+ regionNodes.forEach((node,k)=>{
+  if(!seen.has(k)){
+   const running=anims.get(node.value);if(running?.raf)cancelAnimationFrame(running.raf);
+   node.row.remove();regionNodes.delete(k);
+  }
+ });
+ if(!reducedMotion)regionNodes.forEach((node,k)=>{
+  if(!oldPositions.has(k)||typeof node.row.animate!=='function')return;
+  const distance=oldPositions.get(k)-node.row.getBoundingClientRect().top;
+  if(Math.abs(distance)>2)node.row.animate([{transform:'translateY('+distance+'px)'},{transform:'translateY(0)'}],{duration:260,easing:'cubic-bezier(.22,1,.36,1)'});
+ });
 }
 
 function renderRankings(prefix,list){
@@ -1367,8 +1373,7 @@ function render(data){
  setText('percent',percent(data.progress));
  setProgress('mainTrack','mainFill',data.progress);
  $('overallRing').style.setProperty('--ring-progress',Math.min(100,Math.max(0,safe(data.progress)*100))+'%');
- setText('modeLabel',modeText[data.mode]||'Payment channels');
- renderChannels(data.channels);
+ renderPersonalRegion(data.personalRegion);
  renderRankings('nn',data.nn);
  renderRankings('sr',data.subregions);
  setText('nnUnassigned',amount(data.unassignedNN));
@@ -1389,7 +1394,7 @@ function render(data){
   setText('syncMessage','Syncs with Google Sheets every 10 seconds');
  }else{
   $('status').className='live demo';setText('statusText','DEMO PREVIEW');
-  setText('syncMessage','Illustrative data · deploy in Apps Script for live figures');
+  setText('syncMessage','Illustrative data · no live donations');
   setText('updated','Sample data');
  }
  ymDailyRecap.update(data);
@@ -1397,6 +1402,7 @@ function render(data){
 function fail(err){
  $('status').className='live offline';setText('statusText','RECONNECTING');
  setText('syncMessage','Refresh failed. Retrying in 15 seconds.');
+ if(!regionLoaded)regionMessage('unavailable','Unable to load the standings. Retrying automatically.');
  showAlert(err&&err.message?err.message:'Unable to read Google Sheets.');
  timer=setTimeout(poll,15000);
 }
@@ -1424,9 +1430,9 @@ $('fullscreen').addEventListener('click',async()=>{
 
 // Local preview shows clearly labeled illustrative values, not real donations.
 const demo={
- title:'YM FUNDRAISING',total:32500,goal:50000,progress:.65,mode:'Share of total',count:242,
- channels:[['Zelle',15000],['Cash',7500],['Square',6000],['Stripe',3000],['PayPal',500],['Check',300],['Venmo',200],['Other',0]]
-   .map(([name,a])=>({name,amount:a,goal:32500,progress:a/32500})),
+ title:'YM FUNDRAISING',total:32500,goal:50000,progress:.65,count:242,
+ personalRegion:{state:'ready',name:'New York East',memberNN:'Shelter Rock',total:10200,
+  rankings:[['Shelter Rock',7600],['Jamaica',1100],['Valley Stream',800],['NN North',400],['NN South',250],['NN East',50],['NN Central',0],['NN West',0]].map(([name,amount],i)=>({rank:i+1,name,amount}))},
  nn:[{rank:1,name:'NN Alpha',amount:12000},{rank:2,name:'Shelter Rock',amount:7600},{rank:3,name:'NN Charlie',amount:7400},{rank:4,name:'NN Delta',amount:3000},{rank:5,name:'NN Echo',amount:2000}],
  subregions:[{rank:1,name:'New York East',amount:10200},{rank:2,name:'Houston',amount:10000},{rank:3,name:'Chicago',amount:6500},{rank:4,name:'Dallas East',amount:3400},{rank:5,name:'Maryland',amount:1900}],
  unassignedNN:500,unassignedSR:500,updatedAt:new Date().toISOString(),
@@ -1442,17 +1448,19 @@ if(actualApp){
   for(const entry of entries){
    const increment=entry.amount;
    demoState.total+=increment;demoState.count+=1;
-   const channel=demoState.channels.find(c=>c.name===entry.method);if(channel)channel.amount+=increment;
    const promote=(list,name)=>{
     const person=list.find(e=>e.name===name);
     if(person)person.amount+=increment;
     list.sort((a,b)=>b.amount-a.amount||a.name.localeCompare(b.name));list.forEach((e,i)=>e.rank=i+1);
    };
    promote(demoState.nn,entry.nn);promote(demoState.subregions,entry.sr);
+   if(entry.sr===demoState.personalRegion.name){
+    promote(demoState.personalRegion.rankings,entry.nn);
+    demoState.personalRegion.total+=increment;
+   }
    demoState.recentDonations.push({id:'demo-'+demoState.count,amount:increment,nn:entry.nn,sr:entry.sr});
   }
   demoState.progress=demoState.total/demoState.goal;
-  demoState.channels.forEach(c=>{c.goal=demoState.total;c.progress=c.amount/demoState.total});
   demoState.recentDonations=demoState.recentDonations.slice(-60);
   demoState.updatedAt=new Date().toISOString();render(demoState);
  };

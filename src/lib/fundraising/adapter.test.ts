@@ -145,7 +145,10 @@ describe('daily recap adapter action', () => {
         }
         if (name === 'Donations') return {
           getLastRow: () => 2,
-          getRange: () => ({ getValues: () => [row('2026-12-30T11:00:00Z', 150, 'Shelter Rock')] }),
+          getRange: (_start: number, column: number) => ({ getValues: () => {
+            const receipt = row('2026-12-30T11:00:00Z', 150, 'Shelter Rock')
+            return [column === 3 ? receipt.slice(2) : receipt]
+          } }),
         }
         return null
       },
@@ -167,14 +170,46 @@ describe('daily recap adapter action', () => {
     expect(call('incorrect', 'dailyRecap').ok).toBe(false)
     expect(call(secret, 'recordDonation').ok).toBe(false)
     expect(openById).not.toHaveBeenCalled()
-    expect(call(secret, 'fundraising').ok).toBe(true)
-    expect(openById).not.toHaveBeenCalled()
+    const summary = call(secret, 'fundraising')
+    expect(summary.ok).toBe(true)
+    expect(summary.data.regionalStandings).toContainEqual({ sr: 'New York East', nn: 'Shelter Rock', amount: 150 })
+    expect(openById).toHaveBeenCalledOnce()
     const recap = call(secret, 'dailyRecap')
     expect(recap.ok).toBe(true)
     expect(recap.data.raised).toBe(150)
     expect(recap.data.subregions[0].name).toBe('New York East')
-    expect(openById).toHaveBeenCalledOnce()
+    expect(openById).toHaveBeenCalledTimes(2)
     expect(openById).toHaveBeenCalledWith('test-sheet-id')
     expect(readSummary).toHaveBeenCalledOnce()
+  })
+})
+
+describe('regional ledger standings', () => {
+  const build = runInNewContext(source + '\n ymApiBuildRegionalStandings_;', { Date }) as (
+    rows: unknown[][], mapping: string[][],
+  ) => { sr: string; nn: string; amount: number }[]
+
+  it('includes the whole roster and ledger, resolves mapping and explicit SR, and ignores unclassified receipts', () => {
+    const assignments = [
+      ...Array.from({ length: 8 }, (_, i) => ['NN ' + i, 'New York East', 'New York East']),
+      ['Another NN', 'Houston', 'Houston'],
+      ['Conflict', 'New York East', ''],
+      ['Conflict', 'Houston', ''],
+    ]
+    const receipts = [
+      ...Array.from({ length: 80 }, () => [0.01, ' nn 0 ', '']),
+      [100, 'NN 6', ''], [20, 'NN 6', 'Houston'],
+      [2000, 'Another NN', ''], [15, 'Conflict', ''], [25, 'Conflict', 'Houston'],
+      [100, '', 'New York East'], [100, 'Not classified', ''], [-4, 'NN 0', ''], [true, 'NN 0', ''],
+    ]
+    const data = build(receipts, assignments)
+    expect(data.filter(x => x.sr === 'New York East')).toHaveLength(8)
+    expect(data).toContainEqual({ sr: 'New York East', nn: 'NN 0', amount: .8 })
+    expect(data).toContainEqual({ sr: 'New York East', nn: 'NN 6', amount: 100 })
+    expect(data).toContainEqual({ sr: 'Houston', nn: 'NN 6', amount: 20 })
+    expect(data).toContainEqual({ sr: 'New York East', nn: 'NN 7', amount: 0 })
+    expect(data).toContainEqual({ sr: 'Houston', nn: 'Conflict', amount: 25 })
+    expect(data.some(x => x.nn === 'Conflict' && x.sr === 'New York East')).toBe(false)
+    expect(data.some(x => x.nn === 'Not classified' || !x.nn)).toBe(false)
   })
 })
