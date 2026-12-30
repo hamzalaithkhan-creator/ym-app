@@ -32,3 +32,9 @@ export function fundraisingConfig(env: NodeJS.ProcessEnv = process.env): Fundrai
     secret: env.YM_PUBLIC_API_SECRET ?? '',
   }
 }
+
+/** The exact machine-to-machine POST route has its own signature gate. */
+export function isNizamWebhookRequest(pathname: string, method: string, env: NodeJS.ProcessEnv = process.env): boolean {
+  return method === 'POST' && pathname.replace(/\/$/, '') === '/api/fundraising/nizam/webhook' &&
+    env.YM_NIZAM_WEBHOOK_ENABLED === 'true' && env.YM_FUNDRAISING_DEMO !== 'true'
+}
