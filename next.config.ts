@@ -6,6 +6,11 @@ const nextConfig: NextConfig = {
   trailingSlash: true,
   // Required for PostHog source map upload — generates .map files in .next/static/chunks
   productionBrowserSourceMaps: true,
+  // Include the original fundraising HTML documents in serverless route bundles.
+  outputFileTracingIncludes: {
+    "/fundraising": ["./src/lib/fundraising/views/dashboard.html"],
+    "/fundraising/dares": ["./src/lib/fundraising/views/dares.html"],
+  },
   experimental: {
     // @ts-expect-error nodeMiddleware is supported at runtime but not yet in Next.js TS types
     nodeMiddleware: true,

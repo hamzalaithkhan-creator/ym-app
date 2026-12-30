@@ -1,7 +1,10 @@
-import { type NextRequest } from 'next/server'
+import { NextResponse, type NextRequest } from 'next/server'
+import { isOpenFundraisingPath } from '@/lib/fundraising/config'
 import { updateSession } from '@/lib/supabase/middleware'
 
 export async function middleware(request: NextRequest) {
+  // The explicitly enabled campaign display is public, not the member portal.
+  if (isOpenFundraisingPath(request.nextUrl.pathname)) return NextResponse.next()
   return await updateSession(request)
 }
 

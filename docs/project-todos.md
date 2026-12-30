@@ -108,3 +108,10 @@ Last full check against `main`: **2026-12-28**, at commit `6ae0fec`. Each open i
 - Cabinet departments and teams: the schema exists, the feature and the real data do not.
 - Schema ideas: a `forms` table, a `locations` table, primary keys named `<entity>_id`.
 - Research only: employment network, shared social feed, engagement features.
+
+## Fundraising integration (feature/fundraising)
+
+- Added the desktop Fundraising link below Finance and a Finance-row link on phones; preserved the four-item mobile bar. The standalone campaign and Dare Board use the existing dashboard graphics and same-origin server routes.
+- The server-side Apps Script bridge is default read-only, with limited data fields and an explicit public-view option. Demo mode is development-only and uses synthetic data.
+- Verification in this session: nine focused Node tests passed with mocked HTTP responses (access boundaries, credential isolation, data filtering, read caching, request validation and both HTML scripts). Full Next.js build, Vitest suite and visual checks still need the pinned project dependencies. No live Apps Script requests or production writes were made.
+- Pending: maintainer review, install and verify the Apps Script API adapter against the deployed viewer, set server-only secrets, verify the full signed-in and public-view flows in an isolated deploy preview, and approve public viewing and dare submissions separately. See `docs/integrations/fundraising/README.md`.
