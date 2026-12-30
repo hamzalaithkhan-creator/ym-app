@@ -764,6 +764,18 @@ body::before{background:linear-gradient(180deg,rgba(10,24,52,.30),rgba(7,16,34,.
 @media(max-width:860px){.region-panel{padding:0 14px 14px}.region-row{min-height:44px}}
 @media(max-width:560px){.region-panel{padding:0 10px 12px}.region-head h2{font-size:22px;line-height:1.08}.region-total>strong{font-size:21px}.region-columns,.region-row{grid-template-columns:31px minmax(0,1fr) auto;gap:7px;padding-left:7px;padding-right:7px}.region-amount{font-size:19px}.region-name{font-size:13px}.region-position{font-size:20px}.region-head p{font-size:11px}.region-name-line{gap:2px 5px}}
 @media(prefers-reduced-motion:reduce){.region-bar{transition:none}}
+
+ /* Snapshot: image preview scrolls independently, with actions always available. */
+ .snapshot-dialog{width:min(660px,calc(100% - 24px))}
+ .snapshot-dialog .recap-header{align-items:center}
+ .snapshot-dialog .recap-trigger{flex:none}
+ .snapshot-dialog .recap-content{padding-bottom:12px}
+ .snapshot-dialog canvas{display:block;width:100%;height:auto;border:1px solid #4c6886}
+ .snapshot-dialog [hidden]{display:none!important}
+ .snapshot-dialog .recap-footer{justify-content:flex-end;flex-wrap:wrap}
+ .snapshot-dialog .recap-footer button{min-width:128px}
+ .snapshot-dialog button:disabled,#snapshotOpen:disabled{opacity:.5;cursor:not-allowed}
+ @media(max-width:440px){.snapshot-dialog{width:calc(100% - 16px)}.snapshot-dialog .recap-footer button{width:100%}}
 </style>
 </head>
 <body>
@@ -791,6 +803,7 @@ body::before{background:linear-gradient(180deg,rgba(10,24,52,.30),rgba(7,16,34,.
       <div id="status" class="live"><span class="live-dot"></span><span id="statusText">CONNECTING</span></div>
       <div class="updated" id="updated">Waiting for data</div>
       <button class="recap-trigger" id="recapOpen" type="button">Daily recap</button>
+      <button class="recap-trigger" id="snapshotOpen" type="button" disabled>Share snapshot</button>
       <button id="demoBoost" class="demo-button" type="button" hidden>Simulate $500</button>
       <button id="demoBatch" class="demo-button" type="button" hidden>Simulate 3</button>
       <button id="demoBreak" class="demo-button" type="button" hidden>Break goal (demo)</button>
@@ -919,6 +932,22 @@ body::before{background:linear-gradient(180deg,rgba(10,24,52,.30),rgba(7,16,34,.
   <footer class="recap-footer">
     <p>Automatically shown once per day.</p>
     <button class="recap-continue" id="recapContinue" type="button" autofocus>Continue to dashboard</button>
+  </footer>
+</dialog>
+
+<dialog class="daily-recap snapshot-dialog" id="snapshotDialog" aria-labelledby="snapshotTitle">
+  <header class="recap-header">
+    <h2 class="recap-title" id="snapshotTitle">Share snapshot</h2>
+    <button class="recap-trigger" id="snapshotClose" type="button" autofocus>Close</button>
+  </header>
+  <div class="recap-content">
+    <p class="recap-range" id="snapshotStatus" role="status">Preparing image…</p>
+    <canvas id="snapshotCanvas" hidden role="img" aria-label="Fundraising snapshot showing the confirmed total, goal progress, national NN and SR rankings, and your subregion standings when available."></canvas>
+    <button class="recap-retry" id="snapshotRetry" type="button" hidden>Try again</button>
+  </div>
+  <footer class="recap-footer">
+    <button class="recap-trigger" id="snapshotDownload" type="button" disabled>Download PNG</button>
+    <button class="recap-continue" id="snapshotShare" type="button" hidden>Share image</button>
   </footer>
 </dialog>
 
@@ -1081,14 +1110,14 @@ const ymDailyRecap=(()=>{
  }
  async function auto(){
   const day=dayKey();
-  if(!latest||dialog.open||attemptedDay===day||seenToday()||!$('breakOverlay').hidden)return;
+  if(!latest||dialog.open||$('snapshotDialog').open||attemptedDay===day||seenToday()||!$('breakOverlay').hidden)return;
   attemptedDay=day;
   try{
    const data=await request();
    // Re-check the day, storage and dialog after awaiting: a different tab or
    // a manual recap may have already shown it.
-   if(dayKey()!==day||seenToday()||dialog.open||!$('breakOverlay').hidden){
-    if(!$('breakOverlay').hidden)attemptedDay='';
+   if(dayKey()!==day||seenToday()||dialog.open||$('snapshotDialog').open||!$('breakOverlay').hidden){
+    if($('snapshotDialog').open||!$('breakOverlay').hidden)attemptedDay='';
     return;
    }
    render(data);
@@ -1363,6 +1392,168 @@ function renderGoalBreak(total,goal){
  clearTimeout(breakTimer);breakTimer=setTimeout(()=>{overlay.hidden=true;overlay.classList.remove('playing');drainDonationQueue();},2800);
 }
 
+// Build a shareable card from the last confirmed aggregate, not the animated DOM.
+// Keep its contents fixed while the preview is open, even as live polls continue.
+const ymSnapshot=(()=>{
+ const dialog=$('snapshotDialog'),canvas=$('snapshotCanvas'),status=$('snapshotStatus');
+ const share=$('snapshotShare'),download=$('snapshotDownload'),retry=$('snapshotRetry');
+ let latest=null,blob=null,file=null,build=0,savedOverflow='';
+ const colors={bg:'#101e34',header:'#162950',panel:'#182c48',row:'#203753',line:'#405d7e',
+  text:'#f3f7ff',muted:'#b8cbe4',accent:'#9eccf5',gold:'#f1d080',silver:'#d6e1ee',bronze:'#dfa885'};
+ const medals=[colors.gold,colors.silver,colors.bronze];
+ const rows=(items,limit)=>(Array.isArray(items)?items:[]).slice(0,limit)
+  .map((item,i)=>({rank:Math.max(1,Math.trunc(safe(item.rank))||i+1),name:String(item.name||'—'),amount:Math.max(0,safe(item.amount))}));
+ function update(data){
+  const region=data.personalRegion;
+  latest={total:Math.max(0,safe(data.total)),goal:Math.max(0,safe(data.goal)),
+   updatedAt:data.updatedAt,nn:rows(data.nn,5),sr:rows(data.subregions,5),
+   region:region?.state==='ready'?{name:String(region.name||'Subregion'),total:Math.max(0,safe(region.total)),
+    rankings:rows(region.rankings,40),omitted:Math.max(0,(region.rankings?.length||0)-40)}:null};
+  $('snapshotOpen').disabled=false;
+ }
+ function draw(data){
+  // Keep the canvas reasonably sized for mobile memory limits.
+  const W=1080,margin=46,body=W-2*margin,rowH=62;
+  const sections=[
+   {name:'National NN rankings',ranking:data.nn},
+   {name:'National SR rankings',ranking:data.sr}
+  ];
+  if(data.region)sections.push({name:data.region.name+' · NN rankings',ranking:data.region.rankings,
+   total:data.region.total,omitted:data.region.omitted});
+  const sectionHeight=s=>86+Math.max(1,s.ranking.length)*rowH+(s.omitted?42:0)+20;
+  canvas.width=W;
+  canvas.height=416+sections.reduce((sum,s)=>sum+sectionHeight(s)+24,0)+24;
+  const ctx=canvas.getContext('2d');
+  if(!ctx)throw new Error('Image rendering unavailable');
+  const rect=(x,y,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(x,y,w,h);};
+  function label(value,x,y,size,color=colors.text,weight=700,maxWidth=body,align='left',display=false){
+   let t=String(value);
+   const font=n=>weight+' '+n+'px '+(display?'"Arena Display", "Arial Narrow", Arial, sans-serif':'"Arena Body", Arial, sans-serif');
+   ctx.font=font(size);
+   const min=Math.max(17,Math.floor(size*.68));
+   while(size>min&&ctx.measureText(t).width>maxWidth){size--;ctx.font=font(size);}
+   if(ctx.measureText(t).width>maxWidth){
+    while(t.length&&ctx.measureText(t+'…').width>maxWidth)t=t.slice(0,-1);
+    t+='…';
+   }
+   ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline='middle';
+   ctx.fillText(t,x,y);
+  }
+  rect(0,0,W,canvas.height,colors.bg);rect(0,0,W,132,colors.header);
+  const logo=document.querySelector('.ym-brand');
+  if(logo?.complete&&logo.naturalWidth&&logo.naturalHeight){
+   const w=535;ctx.drawImage(logo,margin,21,w,w*logo.naturalHeight/logo.naturalWidth);
+  }else label('YOUNG MUSLIMS',margin,65,47,colors.text,800,535,'left',true);
+  label('FUNDRAISING SNAPSHOT',W-margin,67,32,colors.accent,800,390,'right',true);
+  rect(margin,130,body,3,colors.line);
+  const stamp=new Date(data.updatedAt);
+  const date=Number.isFinite(stamp.getTime())?stamp.toLocaleString('en-US',{
+   month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'
+  }):'Sync time unavailable';
+  label((actualApp?'Last synced: ':'DEMO · Sample data · ')+date,margin,161,25,actualApp?colors.muted:colors.gold,700);
+  rect(margin,192,body,204,colors.panel);
+  label('TOTAL RAISED',margin+28,223,29,colors.muted,800,body-56,'left',true);
+  label(headlineCurrency.format(data.total),margin+28,285,82,colors.text,800,body-56,'left',true);
+  const ratio=data.goal>0?data.total/data.goal:null;
+  const achieved=ratio!==null&&ratio>=1;
+  const progress=ratio===null?'Goal not set':new Intl.NumberFormat('en-US',{maximumFractionDigits:1}).format(ratio*100)+'% of goal';
+  label(data.goal>0?'Goal '+amount(data.goal):'Goal not set',margin+28,348,31,colors.muted,700,body*.51);
+  if(ratio!==null)label(progress,W-margin-28,348,31,achieved?colors.gold:colors.accent,800,body*.43,'right',true);
+  rect(margin+28,374,body-56,8,colors.line);
+  if(ratio!==null)rect(margin+28,374,(body-56)*Math.min(1,ratio),8,achieved?colors.gold:colors.accent);
+  let y=416;
+  for(const section of sections){
+   rect(margin,y,body,sectionHeight(section),colors.panel);
+   rect(margin,y,6,86,colors.accent);
+   const titleWidth=section.total===undefined?body-54:body*.68;
+   label(section.name,margin+26,y+40,40,colors.text,800,titleWidth,'left',true);
+   if(section.total!==undefined)label(amount(section.total),W-margin-26,y+40,36,colors.accent,800,body*.27,'right',true);
+   let rowY=y+86;
+   for(const row of section.ranking){
+    rect(margin+20,rowY,body-40,rowH-5,colors.row);
+    const medal=medals[row.rank-1];
+    if(medal)rect(margin+20,rowY,5,rowH-5,medal);
+    label(String(row.rank),margin+56,rowY+28,32,medal||colors.muted,800,58,'center',true);
+    label(row.name,margin+98,rowY+28,34,colors.text,700,body-390);
+    label(amount(row.amount),W-margin-34,rowY+28,37,colors.text,800,278,'right',true);
+    rowY+=rowH;
+   }
+   if(!section.ranking.length)label('No ranked donations yet',margin+26,rowY+28,29,colors.muted,600);
+   if(section.omitted)label('+'+section.omitted+' more NeighborNets on dashboard',margin+26,rowY+19,26,colors.muted,600);
+   y+=sectionHeight(section)+24;
+  }
+ }
+ function canShare(candidate){
+  try{return !!candidate&&typeof navigator.share==='function'&&typeof navigator.canShare==='function'&&navigator.canShare({files:[candidate]});}
+  catch{return false;}
+ }
+ function reset(){
+  blob=null;file=null;canvas.hidden=true;share.hidden=true;download.disabled=true;retry.hidden=true;
+ }
+ async function prepare(){
+  if(!latest||!dialog.open)return;
+  const data=latest,token=++build;
+  reset();status.textContent='Preparing image…';
+  try{
+   const assets=[];
+   if(document.fonts?.ready)assets.push(document.fonts.ready);
+   const logo=document.querySelector('.ym-brand');
+   if(typeof logo?.decode==='function')assets.push(logo.decode());
+   if(assets.length){
+    let timeout;
+    await Promise.race([Promise.allSettled(assets),new Promise(resolve=>{timeout=setTimeout(resolve,1500);})]);
+    clearTimeout(timeout);
+   }
+   if(token!==build||!dialog.open)return;
+   draw(data);
+   canvas.toBlob(result=>{
+    if(token!==build||!dialog.open)return;
+    if(!result){status.textContent='Could not create the image. Try again.';retry.hidden=false;return;}
+    blob=result;
+    const date=new Date(data.updatedAt);
+    const day=Number.isFinite(date.getTime())?date.toISOString().slice(0,10):'snapshot';
+    const name='YM-Fundraising-'+day+(actualApp?'':'-DEMO')+'.png';
+    file=typeof File==='function'?new File([blob],name,{type:'image/png'}):null;
+    canvas.hidden=false;download.disabled=false;
+    share.hidden=!canShare(file);
+    status.textContent=share.hidden?'Download the PNG to share it.':'Share or download this PNG.';
+   },'image/png');
+  }catch{
+   status.textContent='Could not create the image. Try again.';retry.hidden=false;
+  }
+ }
+ $('snapshotOpen').addEventListener('click',()=>{
+  if(!latest||dialog.open||$('dailyRecapDialog').open)return;
+  try{dialog.showModal();}catch{ return; }
+  savedOverflow=document.body.style.overflow;document.body.style.overflow='hidden';prepare();
+ });
+ $('snapshotClose').addEventListener('click',()=>dialog.close());
+ retry.addEventListener('click',prepare);
+ dialog.addEventListener('close',()=>{
+  build++;reset();document.body.style.overflow=savedOverflow;
+ });
+ share.addEventListener('click',async()=>{
+  if(!canShare(file))return;
+  try{
+   // Invoke directly from the click gesture; do not await PNG generation here.
+   await navigator.share({files:[file]});
+  }catch(error){
+   if(dialog.open&&error?.name!=='AbortError')status.textContent='Sharing unavailable. Download the PNG instead.';
+  }
+ });
+ download.addEventListener('click',()=>{
+  if(!blob)return;
+  try{
+   const url=URL.createObjectURL(blob),a=document.createElement('a');
+   a.href=url;a.download=file?.name||'YM-Fundraising-snapshot.png';
+   document.body.appendChild(a);a.click();a.remove();
+   setTimeout(()=>URL.revokeObjectURL(url),30000);
+   status.textContent='PNG ready to share.';
+  }catch{status.textContent='Download unavailable in this browser. Try another browser.';}
+ });
+ return {update};
+})();
+
 function render(data){
  const total=safe(data.total),goal=safe(data.goal);
  // The organization banner is fixed; live polls must not replace its image.
@@ -1397,6 +1588,7 @@ function render(data){
   setText('syncMessage','Illustrative data · no live donations');
   setText('updated','Sample data');
  }
+ ymSnapshot.update(data);
  ymDailyRecap.update(data);
 }
 function fail(err){

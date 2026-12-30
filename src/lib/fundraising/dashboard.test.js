@@ -1,13 +1,13 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs'
 import { JSDOM, VirtualConsole } from 'jsdom'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const html = readFileSync('src/lib/fundraising/views/dashboard.html', 'utf8')
 const documents = []
 afterEach(() => documents.splice(0).forEach(dom => dom.window.close()))
 
-async function openDemo() {
+async function openDemo(setup = () => {}) {
   const errors = []
   const console = new VirtualConsole()
   console.on('jsdomError', error => errors.push(error.message))
@@ -17,6 +17,7 @@ async function openDemo() {
     pretendToBeVisual: true,
     virtualConsole: console,
     beforeParse(window) {
+      setup(window)
       window.matchMedia = () => ({ matches: true })
       window.fetch = () => { throw new Error('Demo must never contact a live API') }
       // jsdom does not implement native dialog methods in all versions.
@@ -76,6 +77,91 @@ describe('standalone fundraising region panel', () => {
     expect($('regionTitle').textContent).toBe('Houston')
     expect($('regionState').classList.contains('error')).toBe(true)
     expect($('regionSignIn').hidden).toBe(true)
+    expect(errors).toEqual([])
+  })
+})
+
+function mockSnapshot(window, options = {}) {
+  const labels = [], downloads = []
+  const ctx = {
+    fillRect() {}, drawImage() {},
+    measureText: value => ({ width: String(value).length * 16 }),
+    fillText: value => labels.push(value),
+  }
+  window.HTMLCanvasElement.prototype.getContext = () => ctx
+  window.HTMLCanvasElement.prototype.toBlob = function (callback, type) {
+    callback(options.fail ? null : new window.Blob(['PNG'], { type }))
+  }
+  window.URL.createObjectURL = vi.fn(() => 'blob:mock-snapshot')
+  window.URL.revokeObjectURL = vi.fn()
+  window.HTMLAnchorElement.prototype.click = function () { downloads.push(this.download) }
+  return { labels, downloads }
+}
+
+describe('shareable fundraising snapshot', () => {
+  it('exports a frozen, timestamped demo with totals, both national rankings and the local region', async () => {
+    let mock
+    const { $, errors } = await openDemo(window => { mock = mockSnapshot(window) })
+    $('recapContinue').click()
+    $('snapshotOpen').click()
+    expect($('snapshotDialog').open).toBe(true)
+    expect($('snapshotCanvas').hidden).toBe(false)
+    expect($('snapshotCanvas').width).toBe(1080)
+    expect(mock.labels).toEqual(expect.arrayContaining([
+      '$32,500.00', 'Goal $50,000', '65% of goal', 'National NN rankings',
+      'National SR rankings', 'New York East · NN rankings', '$10,200', 'NN West',
+    ]))
+    expect(mock.labels.some(label => label.startsWith('DEMO · Sample data'))).toBe(true)
+    expect(mock.labels.join(' ')).not.toMatch(/Your NN|Zelle|demo-0/)
+    expect($('snapshotShare').hidden).toBe(true)
+    $('demoBoost').click()
+    expect($('total').textContent).toBe('$33,000.00')
+    expect(mock.labels).not.toContain('$33,000.00')
+    $('snapshotDownload').click()
+    expect(mock.downloads[0]).toMatch(/^YM-Fundraising-\d{4}-\d{2}-\d{2}-DEMO\.png$/)
+    $('snapshotClose').click()
+    mock.labels.length = 0
+    $('snapshotOpen').click()
+    expect(mock.labels).toEqual(expect.arrayContaining(['$33,000.00', '$10,700', '$8,100']))
+    expect(errors).toEqual([])
+  })
+
+  it('shares the prepared PNG through the native file share API and leaves download available after cancellation', async () => {
+    const nativeShare = vi.fn().mockRejectedValue(Object.assign(new Error('Canceled'), { name: 'AbortError' }))
+    let mock
+    const { $, errors } = await openDemo(window => {
+      mock = mockSnapshot(window)
+      Object.defineProperties(window.navigator, {
+        share: { value: nativeShare },
+        canShare: { value: ({ files }) => files.length === 1 && files[0].type === 'image/png' },
+      })
+    })
+    $('recapContinue').click()
+    $('snapshotOpen').click()
+    expect($('snapshotShare').hidden).toBe(false)
+    $('snapshotShare').click()
+    await Promise.resolve()
+    expect(nativeShare).toHaveBeenCalledOnce()
+    expect(nativeShare.mock.calls[0][0].files[0].name).toMatch(/-DEMO\.png$/)
+    expect(mock.downloads).toEqual([])
+    expect($('snapshotDownload').disabled).toBe(false)
+    expect(errors).toEqual([])
+  })
+
+  it('keeps the dashboard usable when image creation fails and permits retry', async () => {
+    const options = { fail: true }
+    const { $, errors } = await openDemo(window => mockSnapshot(window, options))
+    $('recapContinue').click()
+    $('snapshotOpen').click()
+    expect($('snapshotRetry').hidden).toBe(false)
+    expect($('snapshotDownload').disabled).toBe(true)
+    options.fail = false
+    $('snapshotRetry').click()
+    expect($('snapshotCanvas').hidden).toBe(false)
+    expect($('snapshotDownload').disabled).toBe(false)
+    expect($('snapshotRetry').hidden).toBe(true)
+    $('snapshotClose').click()
+    expect($('snapshotDialog').open).toBe(false)
     expect(errors).toEqual([])
   })
 })
