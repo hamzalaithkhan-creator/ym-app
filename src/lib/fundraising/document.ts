@@ -9,12 +9,10 @@ import { loginUrlFor } from '@/lib/auth/next-path'
  * It intentionally keeps its own layout and animation styles rather than
  * loading a second copy of the member app's shell or using an iframe.
  */
-export async function fundraisingDocument(request: Request, page: 'dashboard' | 'dares'): Promise<Response> {
+export async function fundraisingDocument(request: Request): Promise<Response> {
   if (!await mayViewFundraising()) return Response.redirect(loginUrlFor(new URL(request.url)), 303)
 
-  const html = page === 'dashboard'
-    ? await readFile(path.join(process.cwd(), 'src/lib/fundraising/views/dashboard.html'), 'utf8')
-    : await readFile(path.join(process.cwd(), 'src/lib/fundraising/views/dares.html'), 'utf8')
+  const html = await readFile(path.join(process.cwd(), 'src/lib/fundraising/views/dashboard.html'), 'utf8')
 
   return new Response(html.replace('__YM_FUNDRAISING_LIVE__', isFundraisingDemo() ? 'false' : 'true'), {
     headers: {

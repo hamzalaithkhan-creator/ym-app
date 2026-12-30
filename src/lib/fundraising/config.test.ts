@@ -3,17 +3,17 @@ import { describe, expect, it } from 'vitest'
 import { isFundraisingDemo, isOpenFundraisingPath, fundraisingConfig } from './config'
 
 describe('fundraising access settings', () => {
-  it('keeps public access, demo and writes disabled by default', () => {
+  it('keeps public access and demo disabled by default', () => {
     expect(isOpenFundraisingPath('/fundraising/', {})).toBe(false)
-    expect(fundraisingConfig({})).toEqual({ demo: false, submissionsEnabled: false, url: '', secret: '' })
+    expect(fundraisingConfig({})).toEqual({ demo: false, url: '', secret: '' })
   })
 
   it('opens only the exact campaign paths, never the rest of YM', () => {
     const env = { YM_FUNDRAISING_PUBLIC: 'true' }
-    for (const route of ['/fundraising/', '/fundraising/dares/', '/api/fundraising/summary/', '/api/fundraising/dares/', '/api/fundraising/dares/config/', '/api/fundraising/dares/submit/']) {
+    for (const route of ['/fundraising/', '/api/fundraising/summary/']) {
       expect(isOpenFundraisingPath(route, env)).toBe(true)
     }
-    for (const route of ['/finance/', '/people/', '/api/users/', '/fundraising/admin/', '/api/fundraising/raw/', '/fundraising-fake/']) {
+    for (const route of ['/finance/', '/people/', '/api/users/', '/fundraising/admin/', '/api/fundraising/raw/', '/fundraising-fake/', '/fundraising/dares/', '/api/fundraising/dares/submit/']) {
       expect(isOpenFundraisingPath(route, env)).toBe(false)
     }
   })

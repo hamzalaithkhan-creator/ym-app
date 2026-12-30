@@ -1,13 +1,9 @@
-/** Only the campaign display and its four known endpoints can be opened publicly.
+/** Only the campaign display and its read-only API endpoint can be opened publicly.
  * No other YM routes or Supabase member records are included.
  */
 const OPEN_PATHS = new Set([
   '/fundraising',
-  '/fundraising/dares',
   '/api/fundraising/summary',
-  '/api/fundraising/dares/config',
-  '/api/fundraising/dares',
-  '/api/fundraising/dares/submit',
 ])
 
 export function isFundraisingDemo(env: NodeJS.ProcessEnv = process.env): boolean {
@@ -24,7 +20,6 @@ export function isOpenFundraisingPath(pathname: string, env: NodeJS.ProcessEnv =
 
 export interface FundraisingConfig {
   demo: boolean
-  submissionsEnabled: boolean
   url: string
   secret: string
 }
@@ -32,7 +27,6 @@ export interface FundraisingConfig {
 export function fundraisingConfig(env: NodeJS.ProcessEnv = process.env): FundraisingConfig {
   return {
     demo: isFundraisingDemo(env),
-    submissionsEnabled: env.YM_FUNDRAISING_ENABLE_DARE_SUBMISSIONS === 'true',
     url: env.YM_APPS_SCRIPT_URL ?? '',
     secret: env.YM_PUBLIC_API_SECRET ?? '',
   }

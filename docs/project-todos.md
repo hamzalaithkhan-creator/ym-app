@@ -111,7 +111,7 @@ Last full check against `main`: **2026-12-28**, at commit `6ae0fec`. Each open i
 
 ## Fundraising integration (feature/fundraising)
 
-- Added the desktop Fundraising link below Finance and a Finance-row link on phones; preserved the four-item mobile bar. The standalone campaign and Dare Board use the existing dashboard graphics and same-origin server routes.
-- The server-side Apps Script bridge is default read-only, with limited data fields and an explicit public-view option. Demo mode is development-only and uses synthetic data.
-- Verification in this session: nine focused Node tests passed with mocked HTTP responses (access boundaries, credential isolation, data filtering, read caching, request validation and both HTML scripts). Full Next.js build, Vitest suite and visual checks still need the pinned project dependencies. No live Apps Script requests or production writes were made.
-- Pending: maintainer review, install and verify the Apps Script API adapter against the deployed viewer, set server-only secrets, verify the full signed-in and public-view flows in an isolated deploy preview, and approve public viewing and dare submissions separately. See `docs/integrations/fundraising/README.md`.
+- Added the desktop Fundraising link below Finance and a Finance-row link on phones; preserved the four-item mobile bar. The standalone campaign now uses the organizer's exact supplied dashboard HTML, with only data transport adapted. No additional dare features or changes to the original Apps Script files.
+- The server-side Apps Script bridge supports one read-only summary action and an explicit public-view option. Demo is development-only and uses the original synthetic data.
+- Seven focused Node checks passed, including exact supplied HTML equivalence apart from transport/whitespace, Apps Script parsing, anonymous event contract, rejected writes and safe redirect handling. Full Next.js build, Vitest and visual preview remain pending; no live Apps Script requests were made.
+- Pending: maintainers review, install and verify the new Apps Script API adapter against the deployed viewer, set server-only secrets, and verify the full signed-in and public-view flows in an isolated deploy preview. See `docs/integrations/fundraising/README.md`.
