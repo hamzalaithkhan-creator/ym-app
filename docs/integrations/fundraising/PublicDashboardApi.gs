@@ -6,7 +6,7 @@
  */
 function doPost(e) {
   // Temporary schema probe: independent URL route; existing API authorization remains intact.
-  if (e && e.pathInfo === 'nizam-probe') return ymNizamProbeDoPost_(e);
+  if (typeof ymProbeRoute_ === 'function' && ymProbeRoute_(e)) return ymNizamProbeDoPost_(e);
   const json = (ok, data, message) => ContentService.createTextOutput(
     JSON.stringify(ok ? {ok: true, data: data} : {ok: false, message: message})
   ).setMimeType(ContentService.MimeType.JSON);

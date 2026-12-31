@@ -165,3 +165,14 @@ describe('shareable fundraising snapshot', () => {
     expect(errors).toEqual([])
   })
 })
+
+describe('New York fundraising dates', () => {
+  it('uses Eastern midnight and daylight saving rather than the viewer timezone', async () => {
+    const { window, errors } = await openDemo()
+    expect(window.ymEasternDayKey(new window.Date('2027-01-01T04:59:59Z'))).toBe('2026-12-31')
+    expect(window.ymEasternDayKey(new window.Date('2027-01-01T05:00:00Z'))).toBe('2027-01-01')
+    expect(window.ymEasternDayKey(new window.Date('2027-07-01T03:59:59Z'))).toBe('2027-06-30')
+    expect(window.ymEasternDayKey(new window.Date('2027-07-01T04:00:00Z'))).toBe('2027-07-01')
+    expect(errors).toEqual([])
+  })
+})

@@ -953,23 +953,26 @@ body::before{background:linear-gradient(180deg,rgba(10,24,52,.30),rgba(7,16,34,.
 
 <script>
 'use strict';
-// The recap loads independently of the live scoreboard. Only the local day's
+const YM_FUNDRAISING_TZ='America/New_York';
+const ymEasternDayFormat=new Intl.DateTimeFormat('en-CA',{timeZone:YM_FUNDRAISING_TZ,year:'numeric',month:'2-digit',day:'2-digit'});
+function ymEasternDayKey(date=new Date()){
+ const parts=Object.fromEntries(ymEasternDayFormat.formatToParts(date).map(p=>[p.type,p.value]));
+ return parts.year+'-'+parts.month+'-'+parts.day;
+}
+// The recap loads independently of the live scoreboard. Only the Eastern day's
 // viewed flag is stored, never donation data or the API secret.
 const ymDailyRecap=(()=>{
  const $=id=>document.getElementById(id);
  const dialog=$('dailyRecapDialog');
  const money=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:0,maximumFractionDigits:2});
  const number=new Intl.NumberFormat('en-US');
- const dateFormat=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+ const dateFormat=new Intl.DateTimeFormat('en-US',{timeZone:YM_FUNDRAISING_TZ,month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
  const percentFormat=new Intl.NumberFormat('en-US',{maximumFractionDigits:1});
  const pct=n=>percentFormat.format(n)+'%';
  const clamp=n=>Math.max(0,Math.min(100,n));
  let live=true,latest=null,pending=null,cached=null,requestedAt=0,sessionDay='',attemptedDay='',savedOverflow='';
- const dayKey=()=>{
-  const d=new Date();
-  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
- };
- const storageKey=()=>live?'ym-fundraising-daily-recap-v1':'ym-fundraising-demo-recap-v1';
+ const dayKey=()=>ymEasternDayKey();
+ const storageKey=()=>live?'ym-fundraising-daily-recap-eastern-v2':'ym-fundraising-demo-recap-eastern-v2';
  function seenToday(){
   const day=dayKey();
   if(sessionDay===day)return true;
@@ -1448,7 +1451,7 @@ const ymSnapshot=(()=>{
   rect(margin,130,body,3,colors.line);
   const stamp=new Date(data.updatedAt);
   const date=Number.isFinite(stamp.getTime())?stamp.toLocaleString('en-US',{
-   month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'
+   timeZone:YM_FUNDRAISING_TZ,month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'
   }):'Sync time unavailable';
   label((actualApp?'Last synced: ':'DEMO · Sample data · ')+date,margin,161,25,actualApp?colors.muted:colors.gold,700);
   rect(margin,192,body,204,colors.panel);
@@ -1511,7 +1514,7 @@ const ymSnapshot=(()=>{
     if(!result){status.textContent='Could not create the image. Try again.';retry.hidden=false;return;}
     blob=result;
     const date=new Date(data.updatedAt);
-    const day=Number.isFinite(date.getTime())?date.toISOString().slice(0,10):'snapshot';
+    const day=Number.isFinite(date.getTime())?ymEasternDayKey(date):'snapshot';
     const name='YM-Fundraising-'+day+(actualApp?'':'-DEMO')+'.png';
     file=typeof File==='function'?new File([blob],name,{type:'image/png'}):null;
     canvas.hidden=false;download.disabled=false;
@@ -1579,7 +1582,7 @@ function render(data){
  renderDonationEvents(data,total);
  prevTotal=total;prevGoal=goal;prevCount=safe(data.count);
  const d=new Date(data.updatedAt);
- setText('updated',Number.isNaN(d.getTime())?'':d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit',second:'2-digit'}));
+ setText('updated',Number.isNaN(d.getTime())?'':d.toLocaleTimeString('en-US',{timeZone:YM_FUNDRAISING_TZ,hour:'numeric',minute:'2-digit',second:'2-digit',timeZoneName:'short'}));
  if(actualApp){
   $('status').className='live';setText('statusText','LIVE');
   setText('syncMessage','Syncs with Google Sheets every 10 seconds');

@@ -2,20 +2,20 @@
  * Temporary, schema-only Nizam probe for the EXISTING YM fundraising project.
  * Keep all existing files; add this file as NizamWebhook.gs.
  * At the start of the existing doPost(e) in PublicDashboardApi.gs add:
- *   if (e && e.pathInfo === 'nizam-probe') return ymNizamProbeDoPost_(e);
+ *   if (ymProbeRoute_(e)) return ymNizamProbeDoPost_(e);
  *
  * Run setupNizamProbe_ from the editor to create the temporary key and start
  * a 24-hour test window. Only the probe's own properties are changed.
  * Deploy a NEW web app deployment from this SAME project, not a new project
  * or a new version of the live dashboard deployment. Nizam's URL is that
- * deployment's /exec/nizam-probe?key=<YM_NIZAM_PROBE_KEY> (keep key private).
+ * deployment's /exec?nizamProbe=1&key=<YM_NIZAM_PROBE_KEY> (keep key private).
  * No signature verification or financial credit is performed. No sheet
  * access, raw payload, donor data, amount or reference values are saved.
  * All new callable functions end in '_' to prevent google.script.run access.
  * Remove the temporary webhook and revoke its key with stopNizamProbe_.
  */
 const YM_PROBE_TYPES_ = ['transaction.succeeded', 'transaction.refunded'];
-const YM_PROBE_FIELDS_ = new Set(('event type event_type eventType id event_id eventId data object payload transaction transaction_id transactionId campaign campaign_id campaignId fundraiser fundraiser_id fundraiserId payment payment_id paymentId amount amount_cents amountCents gross_amount net_amount total total_amount currency status created_at createdAt occurred_at occurredAt updated_at updatedAt refunded_at refundedAt refund refund_id refundId refund_amount refundAmount payment_method paymentMethod method timestamp version api_version donation donation_id donationId organization organization_id resource resource_id resource_type attributes relationships fundraiser_page campaign_page fee fees fee_amount amount_refunded refunded_amount gross net success settled_at reference livemode metadata customer donor contact billing card bank address email name phone').split(' '));
+const YM_PROBE_FIELDS_ = new Set(('event type event_type eventType id event_id eventId data object payload transaction transaction_id transactionId campaign campaign_id campaignId fundraiser fundraiser_id fundraiserId payment payment_id paymentId amount amount_cents amountCents gross_amount net_amount total total_amount currency status created_at createdAt occurred_at occurredAt updated_at updatedAt refunded_at refundedAt refund refund_id refundId refund_amount refundAmount payment_method paymentMethod method timestamp version api_version donation donation_id donationId organization organization_id resource resource_id resource_type lines amounts settled refunds net_total grand_total covered_fee processing_fee platform_fee exchange_rate code attributes relationships fundraiser_page campaign_page fee fees fee_amount amount_refunded refunded_amount gross net success settled_at reference livemode metadata customer donor contact billing card bank address email name phone').split(' '));
 const YM_PROBE_PRIVATE_ = new Set(('metadata customer donor contact billing card bank address email name phone').split(' '));
 function setupNizamProbe_() {
   const props = PropertiesService.getScriptProperties();
@@ -36,8 +36,17 @@ function stopNizamProbe_() {
   try { PropertiesService.getScriptProperties().deleteProperty('YM_NIZAM_PROBE_KEY'); }
   finally { lock.releaseLock(); }
 }
+function ymProbeRoute_(e) {
+  if (!e) return false;
+  if (e.pathInfo === 'nizam-probe') return true;
+  const route=e.parameters&&e.parameters.nizamProbe;
+  return (!e.pathInfo || e.pathInfo === '') && Array.isArray(route) && route.length===1 && route[0]==='1';
+}
 function ymProbeResponse_(status) {
-  return ContentService.createTextOutput(JSON.stringify({status:status})).setMimeType(ContentService.MimeType.JSON);
+  // Nizam does not follow ContentService redirects. A static HTML acknowledgment
+  // is enough for the diagnostic delivery; only the private counter proves capture.
+  const allowed=['received','duplicate','inactive','invalid','full','ignored'];
+  return HtmlService.createHtmlOutput('<p>'+ (allowed.includes(status)?status:'invalid') +'</p>');
 }
 function ymProbeEqual_(a,b) {
   if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
@@ -65,7 +74,7 @@ function ymProbeShape_(value) {
   return [...paths].sort().join('\n').slice(0,4800);
 }
 function ymNizamProbeDoPost_(e) {
-  if (!e || e.pathInfo !== 'nizam-probe') return ymProbeResponse_('inactive');
+  if (!ymProbeRoute_(e)) return ymProbeResponse_('inactive');
   try {
     const p=PropertiesService.getScriptProperties();
     const key=p.getProperty('YM_NIZAM_PROBE_KEY');
@@ -76,6 +85,9 @@ function ymNizamProbeDoPost_(e) {
     if (typeof body!=='string'||body.length>131072) return ymProbeResponse_('invalid');
     const raw=JSON.parse(body);
     if (!raw || typeof raw!=='object') return ymProbeResponse_('invalid');
+    // Nizam confirmed vendor-generated tests use de_test_ IDs. Never inspect
+    // a real transaction in this temporary signature-unverified diagnostic.
+    if (typeof raw.id!=='string'||!raw.id.startsWith('de_test_')) return ymProbeResponse_('ignored');
     const shape=ymProbeShape_(raw);
     const eventType=[raw.type,raw.event,raw.event_type,raw.eventType].find(v=>YM_PROBE_TYPES_.includes(v))||'unrecognized';
     const digest=Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(body,key));
