@@ -13,8 +13,15 @@ export interface NizamEvent {
   occurredAt: string
 }
 
+/** Same-project import requires provider-stable original and operation line IDs. */
+export interface NizamLine extends NizamEvent {
+  lineId: string
+  operationId: string
+}
+
 export interface NizamConfig {
   enabled: boolean
+  sameProject: boolean
   inboxUrl: string
   inboxSecret: string
   campaignIds: ReadonlySet<string>
@@ -43,6 +50,7 @@ export function nizamConfig(env: NodeJS.ProcessEnv = process.env): NizamConfig {
   } catch { /* Fail closed: no campaigns authorized. */ }
   return {
     enabled: env.YM_NIZAM_WEBHOOK_ENABLED === 'true' && env.YM_FUNDRAISING_DEMO !== 'true',
+    sameProject: env.YM_NIZAM_SAME_PROJECT === 'true',
     inboxUrl: env.YM_NIZAM_INBOX_URL ?? '',
     inboxSecret: env.YM_NIZAM_INBOX_SECRET ?? '',
     campaignIds,
@@ -63,6 +71,19 @@ function normalize(value: unknown): NizamEvent | null {
     eventId: e.eventId, transactionId: e.transactionId, campaignId: e.campaignId,
     type: e.type, amountCents: e.amountCents, currency: e.currency, occurredAt: e.occurredAt,
   }
+}
+
+function normalizeBatch(value: unknown): NizamLine[] | null {
+  // No scalar fallback: same-project accounting needs exact line identities.
+  if (!Array.isArray(value) || value.length === 0 || value.length > 50) return null
+  const lines: NizamLine[] = []
+  for (const raw of value) {
+    const event = normalize(raw)
+    if (!event || !id(raw.lineId) || !id(raw.operationId)) return null
+    lines.push({ ...event, lineId: raw.lineId, operationId: raw.operationId })
+  }
+  if (lines.some(e => e.eventId !== lines[0].eventId || e.type !== lines[0].type)) return null
+  return lines
 }
 
 const respond = (status: number, message: string) => Response.json({ ok: status < 300, message }, {
@@ -101,12 +122,14 @@ async function boundedBytes(message: Request | Response, limit: number): Promise
 /** Send only the canonical allowlisted event to a SEPARATE, isolated Sheets
  * inbox. The read-only dashboard bridge and its credential stay unchanged.
  */
-async function stageEvent(config: NizamConfig, event: NizamEvent, fetcher: typeof fetch): Promise<'staged' | 'duplicate'> {
+async function stageEvent(config: NizamConfig, event: NizamEvent | NizamLine[], fetcher: typeof fetch): Promise<'staged' | 'duplicate'> {
   const signal = AbortSignal.timeout(20_000)
   let response = await fetcher(config.inboxUrl, {
     method: 'POST', redirect: 'manual', cache: 'no-store', signal,
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ token: config.inboxSecret, action: 'stageNizamEvent', event }),
+    body: JSON.stringify(Array.isArray(event)
+      ? { token: config.inboxSecret, action: 'ingestNizamLines', lines: event }
+      : { token: config.inboxSecret, action: 'stageNizamEvent', event }),
   })
   // ContentService redirects to a one-time Google URL. Never resend the secret.
   for (let i = 0; i < 3 && [301, 302, 303].includes(response.status); i++) {
@@ -150,6 +173,18 @@ export async function handleNizamWebhook(
   if (checked.status === 'invalid-signature') return respond(401, 'Invalid signature.')
   if (checked.status === 'invalid-payload') return respond(400, 'Invalid event.')
   if (checked.status === 'ignored') return respond(200, 'Ignored.')
+  if (config.sameProject) {
+    const batch = normalizeBatch(checked.event)
+    if (!batch) return respond(400, 'Invalid line batch.')
+    // A signed synthetic test must never write a real ledger row.
+    if (batch[0].eventId.startsWith('de_test_')) return respond(200, 'Test event verified.')
+    const allowed = batch.filter(line => config.campaignIds.has(line.campaignId))
+    if (!allowed.length) return respond(200, 'Ignored.')
+    try {
+      const status = await stageEvent(config, allowed, fetcher)
+      return respond(200, status === 'duplicate' ? 'Already staged.' : 'Staged.')
+    } catch { return respond(502, 'Inbox temporarily unavailable.') }
+  }
   const event = normalize(checked.event)
   if (!event) return respond(400, 'Invalid event.')
   // Other campaigns belong to other fundraising programs. Do not store them.

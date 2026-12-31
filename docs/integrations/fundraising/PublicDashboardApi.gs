@@ -13,10 +13,14 @@ function doPost(e) {
 
   try {
     const contents = e && e.postData && e.postData.contents;
-    if (typeof contents !== 'string' || contents.length > 8192) {
+    if (typeof contents !== 'string' || contents.length > 65536) {
       return json(false, null, 'Invalid request.');
     }
     const request = JSON.parse(contents);
+    if (request && request.action === 'ingestNizamLines') {
+      return typeof ymNizamIngestLines_ === 'function' ? ymNizamIngestLines_(request) : json(false,null,'Nizam import disabled.');
+    }
+    if (contents.length > 8192) return json(false,null,'Invalid request.');
     const secret = PropertiesService.getScriptProperties().getProperty('YM_PUBLIC_API_SECRET');
     if (!secret || secret.length < 32 || !ymApiSecretMatch_(String(request.token || ''), secret)) {
       return json(false, null, 'Access denied.');
