@@ -47,6 +47,19 @@ for (const width of [375, 393, 430, 1280]) {
     await expect(page.getByRole('heading', { name: 'National SR rankings' })).toBeVisible()
     await expect(page.getByText('Payment channels', { exact: true })).toHaveCount(0)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1)
+    await page.evaluate(() => document.fonts.ready)
+    const scoresFit = () => page.evaluate(() => {
+      const fits = (id: string) => {
+        const element = document.getElementById(id)!
+        const range = document.createRange()
+        range.selectNodeContents(element)
+        return range.getBoundingClientRect().width <= element.parentElement!.clientWidth + 1
+      }
+      return fits('total') && fits('percent')
+    })
+    await expect.poll(scoresFit).toBe(true)
+    await expect(page.locator('#total')).toHaveCSS('font-family', /Boldonse/)
+    await expect(page.getByRole('heading', { name: 'National NN rankings' })).toHaveCSS('font-family', /Figtree/)
     await page.reload()
     await expect(dialog).not.toBeVisible()
     await page.getByRole('button', { name: 'Daily recap', exact: true }).click()
@@ -57,6 +70,8 @@ for (const width of [375, 393, 430, 1280]) {
     await expect(page.locator('#total')).toHaveText('$33,000.00')
     await expect(page.locator('#regionTotal')).toHaveText('$10,700')
     await expect(page.locator('#regionRows .own .region-amount')).toHaveText('$8,100')
+    await expect(page.locator('#nnPodium .first .rank-name')).toHaveText('Shelter Rock')
+    await expect.poll(scoresFit).toBe(true)
   })
 }
 

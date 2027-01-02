@@ -79,7 +79,7 @@ Both fonts are free on Google Fonts.
 - **A table** only for data that people sort and compare, and only on desktop. Fixed column widths. A phone gets rows.
 - **Phone navigation:** a bottom bar with four icons. The current one has a Royal square. No text under the icons.
 - **Desktop navigation:** a light side menu that collapses to icons. Fundraising follows Finance; on a phone, it is a link on the Finance screen.
-- **Fundraising campaign display:** the full-screen scoreboard keeps the existing navy campaign artwork and live animations. It is a standalone document, not a dark mode for member screens.
+- **Fundraising campaign display:** the approved full-screen scoreboard uses a neutral navy background, competition-style gold/silver/bronze podiums, progress indicators and live animations. Use Figtree for its interface and Boldonse for the large fundraising figures, as in the member app. It is a standalone document, not a dark mode for member screens.
 - **A confirm question** is a box in the centre of the screen, on phone and desktop. One filled button and one outline button.
 - **A task on a phone** (a session, a filter) opens in a sheet that rises from the bottom. Its top edge is a soft wave.
 

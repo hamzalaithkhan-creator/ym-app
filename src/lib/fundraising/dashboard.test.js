@@ -7,11 +7,11 @@ const html = readFileSync('src/lib/fundraising/views/dashboard.html', 'utf8')
 const documents = []
 afterEach(() => documents.splice(0).forEach(dom => dom.window.close()))
 
-async function openDemo(setup = () => {}) {
+async function openDashboard({ live = false, setup = () => {}, fetch } = {}) {
   const errors = []
   const console = new VirtualConsole()
   console.on('jsdomError', error => errors.push(error.message))
-  const dom = new JSDOM(html.replace('__YM_FUNDRAISING_LIVE__', 'false'), {
+  const dom = new JSDOM(html.replace('__YM_FUNDRAISING_LIVE__', String(live)), {
     runScripts: 'dangerously',
     url: 'http://localhost:3000/fundraising/',
     pretendToBeVisual: true,
@@ -19,7 +19,7 @@ async function openDemo(setup = () => {}) {
     beforeParse(window) {
       setup(window)
       window.matchMedia = () => ({ matches: true })
-      window.fetch = () => { throw new Error('Demo must never contact a live API') }
+      window.fetch = fetch ?? (() => { throw new Error('Demo must never contact a live API') })
       // jsdom does not implement native dialog methods in all versions.
       const proto = window.HTMLDialogElement.prototype
       if (!proto.showModal) proto.showModal = function () { this.setAttribute('open', '') }
@@ -34,6 +34,8 @@ async function openDemo(setup = () => {}) {
   await new Promise(resolve => setImmediate(resolve))
   return { window: dom.window, $: id => dom.window.document.getElementById(id), errors }
 }
+
+const openDemo = (setup = () => {}) => openDashboard({ setup })
 
 describe('standalone fundraising region panel', () => {
   it('shows every local NN and highlights the member, then updates alongside the national scoreboard', async () => {
@@ -51,6 +53,7 @@ describe('standalone fundraising region panel', () => {
     expect($('regionTotal').textContent).toBe('$10,700')
     expect($('regionRows').querySelector('.own .region-amount').textContent).toBe('$8,100')
     expect($('nnPodium').textContent).toContain('$8,100')
+    expect($('nnPodium').firstElementChild.querySelector('.rank-name').textContent).toBe('Shelter Rock')
     expect($('srPodium').textContent).toContain('$10,700')
     expect($('donationGroups').textContent).toContain('Shelter Rock')
     expect($('donationGroups').textContent).toContain('New York East')
@@ -77,6 +80,62 @@ describe('standalone fundraising region panel', () => {
     expect($('regionTitle').textContent).toBe('Houston')
     expect($('regionState').classList.contains('error')).toBe(true)
     expect($('regionSignIn').hidden).toBe(true)
+    expect(errors).toEqual([])
+  })
+})
+
+describe('live fundraising document', () => {
+  it('loads the real API mode without simulation controls and preserves refund-aware daily recaps', async () => {
+    const summary = {
+      total: 500, goal: 1000, progress: .5, count: 1,
+      nn: [{ rank: 1, name: 'Current NN', amount: 500 }],
+      subregions: [{ rank: 1, name: 'Current SR', amount: 500 }],
+      personalRegion: {
+        state: 'ready', name: 'Current SR', memberNN: 'Current NN', total: 500,
+        rankings: [{ rank: 1, name: 'Current NN', amount: 500 }],
+      },
+      unassignedNN: 0, unassignedSR: 0, recentDonations: [],
+      updatedAt: '2027-01-02T05:00:00Z',
+    }
+    const recap = {
+      start: '2027-01-01T05:00:00Z', end: '2027-01-02T05:00:00Z',
+      raised: -100, count: 0, goal: 1000, currentTotal: 500, previousTotal: 600,
+      undatedCount: 0, unassignedNN: 0, unassignedSR: 0,
+      nn: [{ rank: null, name: 'Refunded NN', total: 0, previousRank: 2, raised: -100 }],
+      subregions: [], nnOmitted: 0, srOmitted: 0,
+    }
+    const fetch = vi.fn(async path => {
+      const data = path === '/api/fundraising/summary/' ? summary
+        : path === '/api/fundraising/recap/' ? recap : null
+      if (!data) throw new Error('Unexpected API request: ' + path)
+      return { ok: true, json: async () => ({ ok: true, data }) }
+    })
+    const { $, errors } = await openDashboard({ live: true, fetch })
+    expect(fetch.mock.calls.map(([path]) => path)).toEqual([
+      '/api/fundraising/summary/', '/api/fundraising/recap/',
+    ])
+    expect($('statusText').textContent).toBe('LIVE')
+    expect($('total').textContent).toBe('$500.00')
+    expect($('regionTitle').textContent).toBe('Current SR')
+    expect($('nnPodium').textContent).toContain('Current NN')
+    for (const id of ['demoBoost', 'demoBatch', 'demoBreak']) expect($(id).hidden).toBe(true)
+    expect($('dailyRecapDialog').open).toBe(true)
+    expect($('recapRaised').textContent).toBe('-$100')
+    expect($('recapEmpty').hidden).toBe(true)
+    expect($('recapGoalChange').textContent).toBe('-10 percentage points')
+    expect($('recapNnRows').textContent).toContain('#2 → Unranked')
+    expect(errors).toEqual([])
+  })
+
+  it('keeps real totals available if measuring the display font fails', async () => {
+    const { $, errors } = await openDemo(w => {
+      Object.defineProperty(w.HTMLElement.prototype, 'clientWidth', { get: () => 240 })
+      w.HTMLCanvasElement.prototype.getContext = () => { throw new Error('Canvas unavailable') }
+    })
+    $('recapContinue').click()
+    $('demoBoost').click()
+    expect($('total').textContent).toBe('$33,000.00')
+    expect($('statusText').textContent).toBe('DEMO PREVIEW')
     expect(errors).toEqual([])
   })
 })
