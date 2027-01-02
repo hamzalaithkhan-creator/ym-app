@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { boundedBytes } from './nizam'
+import { parseNizamPayloadCandidate } from './nizam-payload'
 
 /** Test-only diagnostic. A match is evidence for a candidate protocol, not
  * authorization to process donations. No DB dependency, no payload storage. */
@@ -82,5 +83,7 @@ export async function handleNizamProbe(request: Request, env: NodeJS.ProcessEnv 
   // Only the evidence labels and signature-related header names are returned.
   // No header values, raw event, secret, transaction IDs, or financial data.
   const headers = [...request.headers.keys()].filter(h => /signature|timestamp|webhook|svix|nizam/i.test(h)).slice(0,30)
-  return reply(200, { ok: true, diagnosticOnly: true, eventType: event.type, headers, matches: [...matches] })
+  const format = parseNizamPayloadCandidate(event)
+  return reply(200, { ok: true, diagnosticOnly: true, eventType: event.type, headers, matches: [...matches],
+    payloadCandidate: format.status, lineCount: format.status === 'candidate' ? format.lines.length : 0 })
 }
