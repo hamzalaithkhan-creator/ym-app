@@ -18,7 +18,7 @@ function fixture(options: { email?: string | null; membership?: unknown; members
   const query = vi.fn((table: string) => {
     const value = table === 'users' ? { data: { id: 'member-id' }, error: null }
       : table === 'memberships' ? { data: options.membership ?? null, error: options.membershipError ? { message: 'failed' } : null }
-      : { data: [{ name: 'Jamaica' }, { name: 'Shelter Rock' }], error: options.rosterError ? { message: 'failed' } : null }
+      : { data: [{ id: 'nn-j', name: 'Jamaica' }, { id: 'nn-s', name: 'Shelter Rock' }], error: options.rosterError ? { message: 'failed' } : null }
     const chain = {
       select: vi.fn(() => chain), eq: vi.fn(() => chain),
       maybeSingle: vi.fn(async () => value),
@@ -38,11 +38,11 @@ beforeEach(() => {
 describe('fundraising viewer placement', () => {
   it('reuses the signed-in member’s active NN and its linked subregion', async () => {
     const { query } = fixture({ membership: {
-      neighbor_nets: { name: 'Shelter Rock', subregion_id: 'sr-1', subregions: { name: 'New York East' } },
+      neighbor_nets: { id: 'nn-s', name: 'Shelter Rock', subregion_id: 'sr-1', subregions: { name: 'New York East' } },
       subregion_id: null, subregions: null,
     } })
     expect(await getFundraisingViewer()).toEqual({ allowed: true, viewer: {
-      state: 'region', name: 'New York East', memberNN: 'Shelter Rock', roster: ['Jamaica', 'Shelter Rock'],
+      state: 'region', name: 'New York East', srId: 'sr-1', memberNN: 'Shelter Rock', memberNNId: 'nn-s', roster: [{ id: 'nn-j', name: 'Jamaica' }, { id: 'nn-s', name: 'Shelter Rock' }],
     } })
     expect(query.mock.results[1].value.eq.mock.calls).toEqual([['user_id', 'member-id'], ['status', 'active']])
     expect(query.mock.results[2].value.eq.mock.calls).toEqual([['subregion_id', 'sr-1'], ['is_active', true]])

@@ -21,20 +21,20 @@ export function isOpenFundraisingPath(pathname: string, env: NodeJS.ProcessEnv =
 
 export interface FundraisingConfig {
   demo: boolean
-  url: string
-  secret: string
+  enabled: boolean
 }
 
 export function fundraisingConfig(env: NodeJS.ProcessEnv = process.env): FundraisingConfig {
   return {
     demo: isFundraisingDemo(env),
-    url: env.YM_APPS_SCRIPT_URL ?? '',
-    secret: env.YM_PUBLIC_API_SECRET ?? '',
+    enabled: env.YM_FUNDRAISING_ENABLED === 'true' && Boolean(env.NEXT_PUBLIC_SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY),
   }
 }
 
-/** The exact machine-to-machine POST route has its own signature gate. */
+/** Exact machine-to-machine POST routes have independent server-side gates. */
 export function isNizamWebhookRequest(pathname: string, method: string, env: NodeJS.ProcessEnv = process.env): boolean {
-  return method === 'POST' && pathname.replace(/\/$/, '') === '/api/fundraising/nizam/webhook' &&
-    env.YM_NIZAM_WEBHOOK_ENABLED === 'true' && env.YM_FUNDRAISING_DEMO !== 'true'
+  if (method !== 'POST' || env.YM_FUNDRAISING_DEMO === 'true') return false
+  const path = pathname.replace(/\/$/, '')
+  return (path === '/api/fundraising/nizam/webhook' && env.YM_NIZAM_WEBHOOK_ENABLED === 'true') ||
+    (path === '/api/fundraising/nizam/probe' && env.YM_NIZAM_PROBE_ENABLED === 'true')
 }

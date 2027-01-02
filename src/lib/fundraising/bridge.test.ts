@@ -1,190 +1,77 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest'
-
 import { handleFundraisingApi } from './bridge'
-import type { FundraisingConfig } from './config'
+import type { FundraisingViewer } from './region'
 
-const app = 'https://ym.example'
-let sequence = 0
-const config = (overrides: Partial<FundraisingConfig> = {}): FundraisingConfig => ({
-  url: 'https://script.google.com/macros/s/test-deployment-' + ++sequence + '/exec',
-  secret: 'test-only-secret-not-a-real-credential',
-  demo: false,
-  ...overrides,
-})
-const get = () => new Request(app + '/api/fundraising/summary/')
+const cfg = { enabled: true, demo: false }
+const get = (path = 'summary') => new Request('https://ym.example/api/fundraising/'+path)
 const sample = {
-  total: 150, goal: 1000, channels: [{ name: 'Zelle', amount: 150, email: 'private@example.test' }],
-  nn: [{ rank: 1, name: 'Sample NN', amount: 150, donor: 'Private name' }],
-  subregions: [{ rank: 1, name: 'Sample SR', amount: 150 }],
-  recentDonations: [{ id: 'anonymous-id', nn: 'Sample NN', sr: 'Sample SR', amount: 150, email: 'private@example.test' }],
-  transactions: [{ donor: 'Private name' }],
+  total: 150, goal: 1000, nn: [{rank:1,name:'Sample NN',amount:150,donor:'Private name'}],
+  subregions: [{rank:1,name:'Sample SR',amount:150}],
+  recentDonations: [{id:'anon-id',nn:'Sample NN',sr:'Sample SR',amount:150,email:'private@example.test'}],
+  transactions: [{donor:'Private name'}],
+  regionalStandings: [
+    {nnId:'a',srId:'one',nn:'Same NN',sr:'Same SR',amount:100},
+    {nnId:'b',srId:'two',nn:'Same NN',sr:'Same SR',amount:50},
+  ],
 }
-const upstream = (data: unknown) => Response.json({ ok: true, data })
-
-describe('fundraising API bridge', () => {
-  it('does not call the upstream when disabled, unconfigured, or in demo', async () => {
-    const fetcher = vi.fn<typeof fetch>()
-    expect((await handleFundraisingApi(get(), config({ demo: true }), fetcher)).status).toBe(503)
-    expect((await handleFundraisingApi(get(), config({ secret: '' }), fetcher)).status).toBe(503)
-    expect((await handleFundraisingApi(get(), config({ url: 'https://example.test/exec' }), fetcher)).status).toBe(503)
-    expect((await handleFundraisingApi(new Request(app + '/api/fundraising/summary/', { method: 'POST' }), config(), fetcher)).status).toBe(405)
-    expect(fetcher).not.toHaveBeenCalled()
+const viewer = (srId: string, memberNNId: string): FundraisingViewer => ({
+  state:'region',name:'Same SR',srId,memberNN:'Same NN',memberNNId,
+  roster:[{id:memberNNId,name:'Same NN'},{id:'zero-'+srId,name:'Zero NN'}],
+})
+describe('fundraising database API boundary', () => {
+  it('rejects disabled, demo, writes and cross-site origins before database access', async () => {
+    const loader = vi.fn()
+    expect((await handleFundraisingApi(get(),{...cfg,demo:true},loader)).status).toBe(503)
+    expect((await handleFundraisingApi(get(),{...cfg,enabled:false},loader)).status).toBe(503)
+    expect((await handleFundraisingApi(new Request(get(),{method:'POST'}),cfg,loader)).status).toBe(405)
+    expect((await handleFundraisingApi(new Request(get(),{headers:{origin:'https://other.example'}}),cfg,loader)).status).toBe(403)
+    expect(loader).not.toHaveBeenCalled()
   })
-
-  it('filters private transaction fields and caches simultaneous polls', async () => {
-    const cfg = config()
-    const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => upstream(sample))
-    const [a, b] = await Promise.all([
-      handleFundraisingApi(get(), cfg, fetcher),
-      handleFundraisingApi(get(), cfg, fetcher),
+  it('coalesces reads but isolates regions by UUID even when their labels collide', async () => {
+    const loader = vi.fn(async () => sample)
+    const [a,b,g] = await Promise.all([
+      handleFundraisingApi(get(),cfg,loader,'fundraising',viewer('one','a')),
+      handleFundraisingApi(get(),cfg,loader,'fundraising',viewer('two','b')),
+      handleFundraisingApi(get(),cfg,loader),
     ])
-    expect(a.status).toBe(200)
-    expect(b.status).toBe(200)
-    expect(fetcher).toHaveBeenCalledOnce()
-    const body = await a.json()
-    expect(body.data.total).toBe(150)
-    expect(body.data.recentDonations[0]).toEqual({ id: 'anonymous-id', nn: 'Sample NN', sr: 'Sample SR', amount: 150 })
-    expect(JSON.stringify(body)).not.toContain('Private name')
-    expect(JSON.stringify(body)).not.toContain('private@example.test')
-    expect(body.data).not.toHaveProperty('transactions')
+    expect(loader).toHaveBeenCalledOnce()
+    const x = await a.json(), y = await b.json(), z = await g.json()
+    expect(x.data.personalRegion).toEqual({state:'ready',name:'Same SR',memberNN:'Same NN',total:100,rankings:[
+      {rank:1,name:'Same NN',amount:100},{rank:2,name:'Zero NN',amount:0},
+    ]})
+    expect(y.data.personalRegion.total).toBe(50)
+    expect(z.data.personalRegion).toEqual({state:'guest'})
     expect(a.headers.get('cache-control')).toBe('no-store')
-    await handleFundraisingApi(get(), cfg, fetcher)
-    expect(fetcher).toHaveBeenCalledOnce()
+    expect(x.data).not.toHaveProperty('regionalStandings')
+    for (const body of [x,y,z]) {
+      expect(JSON.stringify(body)).not.toContain('Private name')
+      expect(JSON.stringify(body)).not.toContain('private@example.test')
+      expect(body.data).not.toHaveProperty('transactions')
+      expect(body.data.recentDonations[0]).toEqual({id:'anon-id',nn:'Sample NN',sr:'Sample SR',amount:150})
+    }
   })
-
-  it('does not forward authentication secrets on Google redirects', async () => {
-    const cfg = config()
-    const fetcher = vi.fn<typeof fetch>()
-      .mockResolvedValueOnce(new Response(null, { status: 302, headers: { location: 'https://script.googleusercontent.com/macros/echo?test=1' } }))
-      .mockResolvedValueOnce(upstream(sample))
-    expect((await handleFundraisingApi(get(), cfg, fetcher)).status).toBe(200)
-    const first = fetcher.mock.calls[0][1]
-    expect(JSON.parse(String(first?.body))).toEqual({ token: cfg.secret, action: 'fundraising' })
-    const [url, options] = fetcher.mock.calls[1]
-    expect(url).toBe('https://script.googleusercontent.com/macros/echo?test=1')
-    expect(options?.method).toBe('GET')
-    expect(options?.body).toBeUndefined()
-    expect(JSON.stringify(options)).not.toContain(cfg.secret)
-  })
-
-  it('rejects hostile redirects, malformed data and upstream error details', async () => {
-    const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(new Response(null, {
-      status: 302, headers: { location: 'https://evil.test/steal' },
-    }))
-    expect((await handleFundraisingApi(get(), config(), fetcher)).status).toBe(502)
-    expect(fetcher).toHaveBeenCalledOnce()
-    const failure = await handleFundraisingApi(get(), config(),
-      vi.fn<typeof fetch>().mockResolvedValue(Response.json({ ok: false, message: 'Private sheet ID' })))
+  it('never shows zero when there is no drive or the source fails', async () => {
+    expect((await handleFundraisingApi(get(),cfg,async()=>null)).status).toBe(502)
+    const failure=await handleFundraisingApi(get(),cfg,async()=>{throw new Error('secret database detail')})
     expect(failure.status).toBe(502)
-    expect(await failure.text()).not.toContain('Private sheet ID')
-    expect((await handleFundraisingApi(get(), config(), vi.fn<typeof fetch>().mockResolvedValue(upstream({ total: 'invalid' })))).status).toBe(502)
+    expect(await failure.text()).not.toContain('secret database detail')
   })
-
-  it('rejects cross-origin requests without contacting Google', async () => {
-    const fetcher = vi.fn<typeof fetch>()
-    const request = new Request(app + '/api/fundraising/summary/', { headers: { origin: 'https://evil.test' } })
-    expect((await handleFundraisingApi(request, config(), fetcher)).status).toBe(403)
-    expect(fetcher).not.toHaveBeenCalled()
+  it('keeps national data visible when regional data is malformed',async()=>{
+    const result=await handleFundraisingApi(get(),cfg,async()=>({...sample,regionalStandings:[{nn:'x',sr:'Same SR',amount:150}]}),'fundraising',viewer('one','a'))
+    expect((await result.json()).data.personalRegion.state).toBe('unavailable')
   })
-})
-
-describe('daily recap API boundary', () => {
-  const start = '2026-12-29T12:00:00.000Z'
-  const end = '2026-12-30T12:00:00.000Z'
-  const data = {
-    start, end, raised: 500, count: 2, goal: 1000, currentTotal: 800, previousTotal: 300,
-    undatedCount: 0, unassignedNN: 0, unassignedSR: 0, nnOmitted: 0, srOmitted: 0,
-    nn: [{ rank: 1, previousRank: 2, name: 'NN A', raised: 500, total: 600, privateNote: 'private' }],
-    subregions: [{ rank: 1, previousRank: 1, name: 'SR A', raised: 500, total: 800 }],
-    donor: 'private', receipts: ['private'],
-  }
-  const recapRequest = () => new Request(app + '/api/fundraising/recap/')
-  it('keeps summary and recap caches separate and sends only the read action', async () => {
-    const cfg = config()
-    const fetcher = vi.fn<typeof fetch>().mockImplementation(async (_url, options) => {
-      const body = JSON.parse(String(options?.body))
-      return upstream(body.action === 'dailyRecap' ? data : sample)
-    })
-    const summary = await handleFundraisingApi(get(), cfg, fetcher)
-    expect((await summary.json()).data.total).toBe(150)
-    const recap = await handleFundraisingApi(recapRequest(), cfg, fetcher, 'dailyRecap')
-    expect(recap.status).toBe(200)
-    const result = (await recap.json()).data
-    expect(result.raised).toBe(500)
-    expect(result.nn[0].previousRank).toBe(2)
-    expect(JSON.stringify(result)).not.toContain('private')
-    expect(fetcher).toHaveBeenCalledTimes(2)
-    expect(JSON.parse(String(fetcher.mock.calls[1][1]?.body))).toEqual({ token: cfg.secret, action: 'dailyRecap' })
-    await handleFundraisingApi(recapRequest(), cfg, fetcher, 'dailyRecap')
-    expect(fetcher).toHaveBeenCalledTimes(2)
-  })
-  it('rejects malformed windows, ranks and write methods', async () => {
-    for (const malformed of [{ ...data, start: end }, { ...data, nn: [{ ...data.nn[0], rank: 0 }] }, { ...data, raised: -1 }]) {
-      const res = await handleFundraisingApi(recapRequest(), config(), vi.fn<typeof fetch>().mockResolvedValue(upstream(malformed)), 'dailyRecap')
-      expect(res.status).toBe(502)
-    }
-    const blocked = vi.fn<typeof fetch>()
-    const written = await handleFundraisingApi(new Request(app + '/api/fundraising/recap/', { method: 'POST' }), config(), blocked, 'dailyRecap')
-    expect(written.status).toBe(405)
-    expect(blocked).not.toHaveBeenCalled()
-  })
-})
-
-describe('personalized regional standings', () => {
-  const regionalSample = {
-    ...sample,
-    regionalStandings: [
-      { sr: 'New York East', nn: 'Shelter Rock', amount: 150, private: 'do not disclose' },
-      { sr: 'New York East', nn: 'NN Outside Top Five', amount: 25 },
-      { sr: 'Houston', nn: 'Shelter Rock', amount: 50 },
-      { sr: 'Houston', nn: 'Houston NN', amount: 200 },
-    ],
-  }
-  it('shares national cache but derives each member’s own ranking and zero-credit roster after caching', async () => {
-    const cfg = config()
-    const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => upstream(regionalSample))
-    const [east, houston, publicView] = await Promise.all([
-      handleFundraisingApi(get(), cfg, fetcher, 'fundraising', {
-        state: 'region', name: 'New York East', memberNN: 'Shelter Rock', roster: ['Shelter Rock', 'Jamaica'],
-      }),
-      handleFundraisingApi(get(), cfg, fetcher, 'fundraising', {
-        state: 'region', name: 'Houston', memberNN: 'Houston NN', roster: ['Houston NN'],
-      }),
-      handleFundraisingApi(get(), cfg, fetcher),
-    ])
-    expect(fetcher).toHaveBeenCalledOnce()
-    const eastData = (await east.json()).data
-    const houstonData = (await houston.json()).data
-    const guestData = (await publicView.json()).data
-    expect(eastData.personalRegion).toEqual({
-      state: 'ready', name: 'New York East', memberNN: 'Shelter Rock', total: 175,
-      rankings: [
-        { rank: 1, name: 'Shelter Rock', amount: 150 },
-        { rank: 2, name: 'NN Outside Top Five', amount: 25 },
-        { rank: 3, name: 'Jamaica', amount: 0 },
-      ],
-    })
-    expect(houstonData.personalRegion).toMatchObject({
-      state: 'ready', name: 'Houston', memberNN: 'Houston NN', total: 250,
-      rankings: [{ rank: 1, name: 'Houston NN', amount: 200 }, { rank: 2, name: 'Shelter Rock', amount: 50 }],
-    })
-    expect(guestData.personalRegion).toEqual({ state: 'guest' })
-    for (const result of [eastData, houstonData, guestData]) {
-      expect(result).not.toHaveProperty('regionalStandings')
-      expect(result).not.toHaveProperty('channels')
-      expect(result.nn).toEqual([{ rank: 1, name: 'Sample NN', amount: 150 }])
-      expect(JSON.stringify(result)).not.toContain('do not disclose')
-    }
-  })
-
-  it('does not fabricate zeros with old adapters or malformed standings', async () => {
-    for (const data of [sample, { ...sample, regionalStandings: [{ sr: 'Houston', nn: 'Houston NN', amount: -1 }] }]) {
-      const response = await handleFundraisingApi(get(), config(), vi.fn<typeof fetch>().mockResolvedValue(upstream(data)), 'fundraising', {
-        state: 'region', name: 'Houston', memberNN: 'Houston NN', roster: ['Houston NN'],
-      })
-      expect(response.status).toBe(200)
-      expect((await response.json()).data.personalRegion).toEqual({ state: 'unavailable', name: 'Houston' })
-    }
+  it('keeps signed net changes from refunds and previous standings in the separate recap',async()=>{
+    const recap={start:'2026-03-08T06:00:00.000Z',end:'2026-03-09T06:00:00.000Z',raised:-30,goal:1000,currentTotal:120,previousTotal:150,
+      count:0,undatedCount:0,unassignedNN:0,unassignedSR:0,nnOmitted:0,srOmitted:0,
+      nn:[{name:'Sample NN',rank:2,previousRank:1,raised:-30,total:120,private:'hide'}],subregions:[]}
+    const loader=vi.fn(async (action)=>action==='dailyRecap'?recap:sample)
+    await handleFundraisingApi(get(),cfg,loader)
+    const response=await handleFundraisingApi(get('recap'),cfg,loader,'dailyRecap')
+    expect(response.status).toBe(200)
+    const result=await response.json()
+    expect(result.data.raised).toBe(-30)
+    expect(result.data.nn[0]).toEqual({name:'Sample NN',rank:2,previousRank:1,raised:-30,total:120})
+    expect(loader).toHaveBeenCalledTimes(2)
   })
 })

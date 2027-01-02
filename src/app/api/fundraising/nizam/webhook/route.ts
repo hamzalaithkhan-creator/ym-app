@@ -1,4 +1,5 @@
 import { handleNizamWebhook, nizamConfig } from '@/lib/fundraising/nizam'
+import { writeNizamLines } from '@/lib/fundraising/database'
 import type { NizamVerifier } from '@/lib/fundraising/nizam'
 
 export const dynamic = 'force-dynamic'
@@ -11,5 +12,5 @@ export const maxDuration = 30
 const verifiedNizamContract: NizamVerifier | null = null
 
 export async function POST(request: Request) {
-  return handleNizamWebhook(request, nizamConfig(), verifiedNizamContract)
+  return handleNizamWebhook(request, nizamConfig(), verifiedNizamContract, writeNizamLines)
 }

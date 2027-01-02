@@ -1,5 +1,6 @@
 import { getFundraisingViewer } from '@/lib/fundraising/viewer'
 import { handleFundraisingApi } from '@/lib/fundraising/bridge'
+import { loadFundraisingDatabase } from '@/lib/fundraising/database'
 import { fundraisingConfig } from '@/lib/fundraising/config'
 
 export const dynamic = 'force-dynamic'
@@ -13,5 +14,5 @@ export async function GET(request: Request) {
       headers: { 'Cache-Control': 'no-store' },
     })
   }
-  return handleFundraisingApi(request, fundraisingConfig(), fetch, 'fundraising', viewer)
+  return handleFundraisingApi(request, fundraisingConfig(), loadFundraisingDatabase, 'fundraising', viewer)
 }

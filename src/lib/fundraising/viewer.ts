@@ -26,7 +26,7 @@ export async function getFundraisingViewer(): Promise<ViewerAccess> {
       if (member.error) return unavailable
       if (!member.data) return unassigned
       const membership = await supabase.from('memberships')
-        .select('subregion_id, neighbor_nets(name, subregion_id, subregions(name)), subregions(name)')
+        .select('subregion_id, neighbor_nets(id, name, subregion_id, subregions(name)), subregions(name)')
         .eq('user_id', member.data.id).eq('status', 'active').maybeSingle()
       if (membership.error) return unavailable
       if (!membership.data) return unassigned
@@ -36,12 +36,12 @@ export async function getFundraisingViewer(): Promise<ViewerAccess> {
       const srId = nn?.subregion_id ?? membership.data.subregion_id
       if (!name || !srId) return unassigned
 
-      const roster = await supabase.from('neighbor_nets').select('name')
+      const roster = await supabase.from('neighbor_nets').select('id, name')
         .eq('subregion_id', srId).eq('is_active', true)
       if (roster.error) return { allowed: true, viewer: { state: 'unavailable' } }
       return { allowed: true, viewer: {
-        state: 'region', name, memberNN: nn?.name ?? null,
-        roster: (roster.data ?? []).map(row => row.name),
+        state: 'region', name, srId, memberNN: nn?.name ?? null, memberNNId: nn?.id ?? null,
+        roster: roster.data ?? [],
       } }
     } catch {
       // A failed placement lookup must not hide the national scoreboard.

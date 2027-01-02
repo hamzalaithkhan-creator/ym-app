@@ -1,12 +1,13 @@
 /** Member placement is resolved from authenticated YM membership, not from a
- * browser-supplied region or a shared cache. Names are matched to Sheet labels
- * case-insensitively; explicit receipt SR attribution takes precedence.
+ * browser-supplied region or a shared cache. Credits are matched by existing database UUIDs, not by names.
  */
 export type FundraisingViewer =
   | { state: 'guest' | 'unassigned' | 'unavailable' }
-  | { state: 'region'; name: string; memberNN: string | null; roster: string[] }
+  | { state: 'region'; name: string; srId: string; memberNN: string | null; memberNNId: string | null; roster: { id: string; name: string }[] }
 
 export interface RegionalCredit {
+  srId: string
+  nnId: string
   sr: string
   nn: string
   amount: number
@@ -16,20 +17,17 @@ export type PersonalRegion =
   | { state: 'guest' | 'unassigned' | 'unavailable'; name?: string }
   | { state: 'ready'; name: string; memberNN: string | null; total: number; rankings: { rank: number; name: string; amount: number }[] }
 
-const key = (value: string) => value.trim().toLowerCase()
-
 export function personalRegion(viewer: FundraisingViewer, credits: RegionalCredit[] | null): PersonalRegion {
   if (viewer.state !== 'region') return { state: viewer.state }
   if (!credits) return { state: 'unavailable', name: viewer.name }
 
   const entries = new Map<string, { name: string; cents: number }>()
-  for (const name of [...viewer.roster, ...(viewer.memberNN ? [viewer.memberNN] : [])]) {
-    if (key(name) && !entries.has(key(name))) entries.set(key(name), { name: name.trim(), cents: 0 })
+  for (const { id, name } of [...viewer.roster, ...(viewer.memberNNId && viewer.memberNN ? [{ id: viewer.memberNNId, name: viewer.memberNN }] : [])]) {
+    if (!entries.has(id)) entries.set(id, { name, cents: 0 })
   }
   for (const credit of credits) {
-    if (key(credit.sr) !== key(viewer.name)) continue
-    const nn = key(credit.nn)
-    if (!nn) continue
+    if (credit.srId !== viewer.srId) continue
+    const nn = credit.nnId
     const entry = entries.get(nn) ?? { name: credit.nn.trim(), cents: 0 }
     entry.cents += Math.round(credit.amount * 100)
     entries.set(nn, entry)

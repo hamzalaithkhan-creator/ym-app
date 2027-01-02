@@ -1,117 +1,138 @@
-# Fundraising integration
+# YM fundraising — direct Nizam integration
 
-The desktop sidebar opens `/fundraising/` immediately after Finance. Phone members use the Fundraising row on Finance. The page is the organizer's supplied `GameDashboard.html` with the data transport adapted to the YM app (same-origin fetch instead of `google.script.run`) and the organizer-approved daily recap dialog. The national scoreboard, calculation logic, styles and donation animations remain intact. The old payment-channel panel is replaced by the signed-in member's subregion NN leaderboard. No iframe or external dashboard host.
+The Fundraising tab uses the existing YM App, not a Google web app or spreadsheet.
+The design, national NN/SR rankings, authenticated member's own SR leaderboard,
+animated receipt callouts, Eastern Time daily recap and shareable PNG remain in
+the existing dashboard.
 
-## Current rollout: existing project, no second Apps Script project (2026-12-31)
-
-**Read side ready:** the original fundraising Apps Script project now has a server-only random `YM_PUBLIC_API_SECRET` and a version 6 deployment for the YM app read API (same deployment previously used for the diagnostic). The owner's editor smoke test verified national data, regional standings, daily recap and rejection of a wrong key. The original dashboard deployments and dare switch actions were preserved. The temporary schema probe key was revoked and the Nizam test webhook remains paused. Configure the official YM app's server-only `YM_APPS_SCRIPT_URL` with the version 6 /exec URL and `YM_PUBLIC_API_SECRET` with the generated property; never copy it into HTML, GitHub files, chat, or a client-side environment variable.
-
-**Write side prepared, not enabled or deployed:** [NizamLedger.gs](./NizamLedger.gs) supersedes a separate inbox project for the desired same-project arrangement. The repository `PublicDashboardApi.gs` contains a separate authenticated dispatch for `ingestNizamLines`. When adding the dispatch to the actual project, merge only that branch and larger body-size cap while preserving its real dare actions and read helpers. The server verifier remains deliberately null until Nizam confirms its signing contract.
-
-After approval and vendor confirmation:
-
-1. Add `NizamLedger.gs` to the existing project; run its private editor-only configuration function (or a temporary editor wrapper that is removed before deploying). It validates the existing A:G receipt header and creates two empty tabs in the same workbook: **Nizam Campaign Map** (campaign ID → exact NN) and **Nizam Event Ledger** (sanitized operation journal). It generates a separate `YM_NIZAM_INBOX_SECRET`. This setup must not change existing donation rows. Never make the inbox secret public or reuse the read secret.
-2. Enter each approved stable Nizam campaign ID and the exact NN already in Settings. The SR comes from the existing NN/SR mapping and must be unambiguous. Set `YM_NIZAM_PAYMENT_METHOD` to an existing Settings payment channel if not using Other. The server's exact campaign allowlist must match the approved campaign IDs.
-3. Set a mutually agreed UTC ISO receipt cutover (use Eastern Time when choosing the transition, convert to UTC for storage) in `YM_NIZAM_CUTOVER_ISO`. Stop manually importing Nizam receipts at that cutover. Reconcile historical imports separately rather than blindly backfilling them. The journal records verified USD principal-only amounts, not covered fees. The exact cents units, currency handling and principal-refund calculation must be confirmed by Nizam before any adapter is implemented.
-4. The official verifier must return a batch of canonical `NizamLine` records for a single authenticated event with stable original order-line and settlement/refund operation IDs, original settled/refunded timestamps and principal cents. For refunds the amount is each distinct settled refund's principal delta, not an order-level or cumulative amount. The importer deduplicates operations (even with different delivery IDs), retains refund-first operations pending settlement, rejects conflicting and excess refunds, and recomputes the absolute principal remaining for the original line. Existing manual rows are not overwritten. Refund updates preserve the original date, NN/SR and notes, so current totals are accurate under this principal-credit policy; the existing daily recap remains a current-ledger reconstruction rather than a historical refund audit.
-5. On an authorized HTTPS YM app preview, configure `YM_NIZAM_SAME_PROJECT=true`, `YM_NIZAM_INBOX_URL` to the deployment of the existing project, the separate inbox credential and exact campaign allowlist. Test the real vendor signature using Nizam's test events; even valid signed synthetic IDs are acknowledged without writing live rows. Test the full normalized projection on an isolated fixture workbook rather than the live fundraiser. Do not enable production until both tests and finance review pass.
-6. Set `YM_NIZAM_IMPORT_ENABLED=true` in the Google project and `YM_NIZAM_WEBHOOK_ENABLED=true` on the authorized server only after confirming the previous steps; register the server's exact webhook POST URL in Nizam. The server verifies the original request and forwards only canonical fields to Google. The original live dashboard, now with real verified ledger rows, needs no Nizam-specific UI changes. Monitor failed deliveries; the server returns 502 when Google fails so vendor retry is safe. No live signature bypass.
-
-Vendor support question (no credentials or donor information): Please provide the webhook signing header, algorithm, key encoding, exact signed bytes, timestamp and retry/replay rules, example successful verification, order/line amount units, covered fee semantics, refund-line principal conversion and stable original/refund line IDs, plus the supported campaign ID export/API. We are using webhook API version 2026-07-01. This information is not present in the public documentation or the dashboard signing-secret page.
-
-## Local preview (synthetic data, no writes)
-
-Use the project's pinned Node 20 and Bun 1.2.21. Install with `bun install --frozen-lockfile`. Set `YM_FUNDRAISING_DEMO=true` in an ignored `.env.local`, then run `bun run dev` and visit `http://localhost:3000/fundraising/`. The original sample buttons simulate donation changes, multiple donations and a goal break. This flag is ignored in production. The protected member screens still need an authorized development Supabase account.
-
-## Connect the actual data
-
-1. Preserve the existing `Code.gs`, `GameDashboard.html`, `LiveDashboard.gs` and `DashboardDonationEvents.gs`. Create (or replace the previously added) one script file in the existing Apps Script project, [PublicDashboardApi.gs](./PublicDashboardApi.gs). The four supplied files have no `doPost` handler; if one has been added elsewhere, merge rather than create a duplicate. No other Apps Script edits are required.
-2. Add a random 32-character-or-longer `YM_PUBLIC_API_SECRET` in Apps Script Project Settings → Script Properties. Never put it in HTML, Git, a public env variable or a URL. Update the existing deployment to a new version; backend requests need its `/exec` URL with Execute as Me and access permitted for unauthenticated HTTP requests (the new API handler checks the secret).
-3. Set server-only environment variables in the Next.js host:
-   - `YM_APPS_SCRIPT_URL`: the viewer's deployed `/exec` URL
-   - `YM_PUBLIC_API_SECRET`: the matching secret
-   - `YM_FUNDRAISING_DEMO=false`
-   - `YM_FUNDRAISING_PUBLIC=false` (default, requires a YM account)
-4. Verify the summary with authorized test data. When organizers approve public access, set `YM_FUNDRAISING_PUBLIC=true` to open only the scoreboard and its two read-only APIs. The rest of the app retains existing auth rules.
-
-## Data flow
+## Architecture
 
 ```text
-Google Sheets  ←  existing Apps Script live aggregation + API adapter
-                         ↑ server-only secret
-                    YM Next.js API
-                         ↑ same-origin requests
-                     /fundraising/
+Nizam (one signed delivery, possibly several donation lines)
+    → POST /api/fundraising/nizam/webhook/
+    → verified, canonical USD-cent line batch
+    → Supabase ledger (atomic and idempotent)
+    → /api/fundraising/summary/ and /api/fundraising/recap/
+    → YM App Fundraising dashboard
 ```
 
-The existing dashboard refreshes about every ten seconds. The server coalesces summary requests and briefly caches them within each server instance (five seconds). All progress, ranks, amounts, donation notifications and goal-break behavior come from the original dashboard and live aggregation.
+Existing `neighbor_nets.id` and `subregions.id` identify the geography.
+`neighbor_nets.subregion_id` provides the SR; active `memberships` determines
+the viewer's SR. Display labels are not database identifiers. No second NN/SR
+directory or manually entered SR is required. Duplicate national NN labels are
+disambiguated with their SR name.
 
-The app's APIs forward only aggregate totals, national NN/SR ranks, the member's own subregion NN rankings, and anonymous donation event IDs/amounts. The member-facing summary no longer returns payment-channel totals. They do not expose raw donor records or credentials or permit donation writes. The authenticated Apps Script POST is a read-only data request, not a transaction. It follows Google ContentService redirects with GET and never sends the secret to the redirect URL.
+Migration `00034_fundraising.sql` creates four server-only tables:
 
-The existing standalone Google viewer remains untouched. No production changes are required until maintainers merge and configure this integration. Dare features are not included in the current scope because the organizer's supplied live dashboard has no dare UI or backend.
+- `fundraising_drives`: event title, goal in integer cents, start/cutover,
+  the single active campaign display and an independent ingestion switch.
+- `fundraising_nizam_campaigns`: maps the provider's stable campaign ID to
+  one drive and an existing NN UUID. The existing NN fundraising link remains
+  usable for donors, but a link or display name is not proof of its provider ID.
+- `fundraising_nizam_lines`: one credited donation line per original
+  transaction + line identity, with the geographic membership captured when
+  the line first arrives. A random internal ID powers anonymous notifications.
+- `fundraising_nizam_operations`: immutable settlements and refund operations.
+  Retries do not add money twice. Refunds reduce credited principal, including
+  when received before the settlement. Conflicting or excessive refunds
+  reject the whole event instead of silently adjusting the ledger.
 
+Only server-role RPCs can read or insert ledger entries. RLS and explicit
+privilege revocation deny anonymous and ordinary authenticated database
+access. The app releases aggregate values, ranked group names, anonymous
+receipt IDs, and the current user's authorized regional standings; not donor
+names, emails, payment references, raw Nizam events, or service credentials.
+Summary reads poll every ten seconds with short server-side coalescing.
+The recap reconstructs balances before and after a rolling 24-hour window,
+net of refunds; daily dismissal uses America/New_York (EST/EDT).
 
-## Daily recap
+## Status: prepared, not activated
 
-- On the first successful dashboard visit of each New York calendar day (America/New_York, EST/EDT), the recap requests `/api/fundraising/recap/` separately from the scoreboard's ten-second summary poll. Its read-only Apps Script action is `dailyRecap`, with a one-minute server cache. Users can reopen it using **Daily recap**. A date flag in browser storage suppresses automatic repeats on that browser/device; private mode or clearing site data may reset it. No account tracking or donor data is written to browser storage.
-- The recap shows the preceding rolling 24 hours of positive receipts in `Donations!A:E`, using Date in column A, Amount in C, NN in D, SR in E, and current classification from `Settings!A18:C517` (explicit SR overrides the NN mapping). Totals include all dated receipts in the window, not just the most recent 60 events. Ranks are reconstructed from the full current ledger using receipt dates, current classifications and the current goal; they are not an audit snapshot of the previously displayed rankings.
-- Top-five groups and all additional contributing or rank-changing groups are included (up to 500 per ranking, with a count of omitted groups); the dialog initially shows five rows per group and allows expansion. Mobile stacks the two rankings, with an independently scrolling content area and a visible continue button. Desktop displays the rankings side by side.
-- Missing, ambiguous and future date cells are flagged; the dated donation total is still shown, but prior ranks and prior progress are unavailable until those dates are corrected. Zero donations and unavailable API responses have separate states. A failed recap never breaks the live scoreboard.
-- Deploy the updated `PublicDashboardApi.gs` adapter as a new version of the same Apps Script deployment to activate live recap; the existing four Google Apps Script files do not need changes.
+The real vendor adapter in the webhook route intentionally remains **null**.
+The direct database handler, canonical schema and read layer are implemented;
+a disabled verifier rejects any real webhook even if the enable flag is
+accidentally set. No live project migration, campaign insertion, data import,
+deployment, or webhook switch has been performed.
 
-## Member subregion leaderboard
+In the previous synthetic Nizam tests, both event types were delivered to the
+old Google diagnostic. The fixture structure was:
 
-- The summary endpoint verifies the same YM Google sign-in as the rest of the app and reads the member's **active membership**. An NN membership resolves its parent subregion; a direct SR membership also works. The browser cannot select or supply an arbitrary region. A missing placement prompts the member to contact their coordinator; a failed lookup is not presented as a $0 result. If public viewing is enabled, signed-out viewers continue to see the national rankings and a sign-in prompt in the regional panel.
-- The updated read-only Apps Script adapter aggregates all positive receipts from `Donations!C:E` by their resolved NN and SR, with current `Settings!A18:C517` mappings. The explicit Donations SR overrides the Settings assignment; missing or conflicted SRs are not guessed. Settings-assigned NNs with no receipts are retained, and the app also includes every active NN in the signed-in member's subregion from its existing geography roster. Matching uses trimmed, case-insensitive NN and SR names, so organizers should keep Sheet names aligned with the app roster. No database schema change is needed.
-- The cached upstream summary contains aggregate region/NN credits, not personalized member data. The YM server filters that shared result to the authenticated member's own region before returning it; it never sends the cross-region table or payment totals to the member's browser. The leaderboard sorts by dollars with an alphabetical tie-break, displays every NN (including zero-credit entries), highlights the member's NN wherever it appears, and updates with the existing 10-second poll. Its NN total excludes receipts with no assigned NN, so it can be smaller than the national SR total.
-- The additional regional aggregation is a separate read inside the existing summary action to preserve the original Apps Script functions. Concurrent ledger edits may momentarily make the two reads differ; the next poll refreshes both. An older adapter or a failed regional read leaves the national scoreboard functional and the regional panel displays unavailable, not fabricated zeros.
-- Replace and redeploy only `PublicDashboardApi.gs` to enable live regional standings. The four original Apps Script files and the Google viewer stay unchanged. Verify that real app and Sheet NN/SR names agree, with a designated test account in an isolated preview before merging.
+- envelope: `id`, `type`, `object`, `created`, `api_version`, `organization`,
+  `data.object`;
+- transaction: `id`, `lines[]`; each line includes `id`, `campaign.id`,
+  `amounts.amount`, `covered_fee`, `grand_total`, `fair_market_value`, currency;
+- refund-specific fields include `refund_line_grand_total` and
+  `refund_grand_total`, but the synthetic refund had an empty refunds array
+  and a null refund status.
 
-## Share snapshot
+The test does **not** establish Nizam's signing algorithm or encoding,
+timestamp/replay contract, units, settled principal vs gross fees, original
+refund linkage, or unique refund-operation IDs. Never infer those from field
+names or send unsigned financial events into the ledger.
 
-- Select **Share snapshot** to export a 1080-pixel-wide PNG of the last successful summary, with total raised, goal progress, national NN/SR top five and the viewer's subregion rankings when available. The local standings include up to 40 NNs (with an explicit omitted-count note if larger). Signed-out viewers get only national standings; demo images are visibly marked as sample data.
-- The image uses confirmed aggregate values rather than animating numbers, excludes the viewer's NN affiliation marker and individual donation events, and includes the data's last-sync timestamp. It is frozen while the preview is open, so subsequent donations do not change the selected image. Reopen to capture the newest data.
-- On browsers that support native sharing of PNG files, **Share image** opens the device share sheet; **Download PNG** is available as the fallback on desktop, tablet and phone. Image creation is entirely client-side; no uploads, new endpoint, permissions or Apps Script changes are needed. Sharing is subject to existing access policies and the recipient of a PNG can redistribute it.
+## Finish verification on an isolated HTTPS preview
 
-## Earlier isolated staging approach — retained as test scaffolding (superseded by same-project rollout above)
+1. Apply the migration to a disposable/local database and run the regression
+   tests. The production project ID in the repo is not a staging database.
+2. Temporarily enable the new diagnostic route on an approved isolated HTTPS
+   host. Set `YM_NIZAM_PROBE_ENABLED=true`, a random 32+ character
+   `YM_NIZAM_PROBE_TOKEN`, `YM_NIZAM_PROBE_EXPIRES_AT` to an absolute UTC
+   expiry within 24 hours, and `YM_NIZAM_PROBE_SECRET` to the signing secret
+   of the existing **test** webhook only. Never put secrets in Git or a browser
+   bundle. Set the test webhook URL to
+   `/api/fundraising/nizam/probe/?key=<temporary token>`. Treat this URL as a
+   credential and remove it after testing.
+3. Use the existing Nizam Send test controls for succeeded/refunded events.
+   The probe accepts only synthetic `de_test_` IDs with the test token. It
+   reports recognized signing header names and exact-match HMAC candidate
+   formats (if any), not header values or bodies. It never touches a database.
+   A 200 with an empty matches list is **not** signature verification.
+   A match is diagnostic evidence, not a production verifier. Confirm the
+   exact protocol, time/replay protections and financial units/linkage with
+   Nizam or a sufficiently representative signed test workflow.
+4. Implement the one verified contract in the real route. Verify original
+   raw bytes before parsing. Test signature mismatch/tampering, delayed
+   retries, multiple campaign lines, fee exclusion, partial and full refunds.
+   Disable the probe, remove its environment variables, and retire the old
+   test webhook after verification. Use a separate live signing secret.
+5. When the actual NN campaigns exist in Nizam, obtain their stable campaign
+   IDs and map each against the existing NN UUIDs. Review unmapped IDs in
+   Nizam's campaign list; unrelated campaigns are ignored by design. Replaying
+   a previously ignored event after mapping is safe if it is in the approved
+   import window. Do not guess mappings or remap used campaign IDs to another
+   drive.
+6. Agree on the real drive title, goal, start and cutover, and reconcile any
+   pre-existing donations against Nizam's transaction export/API before
+   switching sources. For a new drive with no receipts, choose a cutover before
+   the first eligible donation. For a drive already accepting donations,
+   explicitly plan its historical backfill and refund coverage. No old sheet
+   values should be copied blindly or counted twice. Keep the old working
+   Google dashboard unchanged until the new one is validated.
+7. With maintainer approval, apply the reviewed migration once on the actual
+   YM App environment, configure the mapping and active drive, set
+   `YM_FUNDRAISING_ENABLED=true` and (only if desired) the existing
+   `YM_FUNDRAISING_PUBLIC=true` flag. Only after the signed adapter and mapping
+   tests pass, set the drive's `accept_nizam=true` and
+   `YM_NIZAM_WEBHOOK_ENABLED=true`. Point Nizam at the direct live URL.
+   Verify reconciliation and a retry before decommissioning the old Google
+   deployment. The new code has no Google runtime requirement.
 
-Nizam's authenticated YM Brothers dashboard confirms **Settings → Developers → Webhooks** supports signed server-to-server events, including `transaction.succeeded` (settled, final amounts), `transaction.refunded` (full or partial settled refund), `transaction.pending`, and `transaction.failed`. The Custom API integration is marked Planned. No Nizam campaigns or webhooks were created during inspection.
+Only the database owner/migration process should configure drive and mapping
+rows. The service role has ledger insert/read privileges, not configuration
+writes. Nizam campaign IDs are not currently configured. The app displays
+unavailable, rather than a fabricated zero, when no active drive exists.
 
-**Activation blocker:** the publicly available Nizam documentation does not specify the wire payload, signature format/signing secret encoding, exact signed bytes, timestamp/replay policy, units or the refund amount semantics. Obtain the exact contract from Nizam Support (including a redacted sample of both settled transaction and refund). Do not assume Stripe, Svix or Standard Webhooks headers. The app's webhook route deliberately passes a null verifier and returns 503 even if a flag is accidentally enabled. This is a tested staging foundation, not a working live Nizam connection.
+## Testing
 
-### Architecture and setup after contract verification
+- `bun run test -- src/lib/fundraising/` verifies app read/write boundaries,
+  data minimization, login-based regional scoping, signatures (synthetic
+  diagnostic only), demo animation and no-write test events.
+- `scripts/platform/test-database.sh` replays migrations and runs
+  `supabase/tests/fundraising.sql` against an empty **local** PostgreSQL
+  database. It covers privileges, multi-line donations, retries, both refund
+  arrival orders, historic standings, invalid batches and full refunds.
+- `YM_FUNDRAISING_DEMO=true` in development uses the original sample UI;
+  it never contacts the fundraising database or admits a webhook.
 
-1. Create an isolated test Google spreadsheet (not the live fundraising workbook). Add [NizamInbox.gs](./NizamInbox.gs) as its own bound Apps Script project. Run `configureNizamInbox` from the editor. It creates only `Nizam Inbox` and refuses any workbook with `Donations` or `Settings` sheets. Its `doPost` is separate; **do not paste it into the existing fundraiser Apps Script project**.
-2. Generate a new random secret at least 32 characters and set `YM_NIZAM_INBOX_SECRET` in that test script's script properties. Set `YM_NIZAM_INBOX_CAMPAIGNS` to a JSON list of specifically approved test campaign IDs (`[]` until known). Deploy that isolated script as a web app, execute as the owner and permit requests without Google login; its secret authenticates the app's sanitized staging POST. Keep the secret private. Do not reuse the dashboard read secret.
-3. Implement the official Nizam signer/verifier in the server-side route (currently deliberately disabled) and test it against vendor examples, including signature mismatch, replay window, malformed/resigned events, retries, and units. Only write scoped, verified events. Nizam's original raw body must be verified before extracting fields. A successful `transaction.succeeded` is staged as integer USD cents; refund semantics are not assumed or applied to totals.
-4. Deploy an isolated HTTPS preview of the YM app with server-only `YM_NIZAM_INBOX_URL`, `YM_NIZAM_INBOX_SECRET` and `YM_NIZAM_CAMPAIGN_IDS` set, and `YM_NIZAM_WEBHOOK_ENABLED=true` **only after signer implementation and approval**. The exact POST route is `/api/fundraising/nizam/webhook/`; it bypasses member-login middleware only when enabled, and still requires signature verification. Google Apps Script web-app event arguments do not expose arbitrary incoming HTTP headers, so do not connect a signed Nizam webhook directly to Apps Script.
-5. After obtaining the public preview URL, register it in Nizam's Developers → Webhooks. Select only settled/refunded transaction events; do not select contact or payout events. Configure the vendor-generated signing secret in secure server environment settings, not source code or a URL. Use a vendor test delivery (if offered) or an approved designated test event before accepting real campaign events. Do not initiate a real payment for testing.
-6. When real NN fundraising campaigns exist, map their exact stable campaign IDs to the existing Settings NN→SR mapping. Separately approve and implement ledger reconciliation/promotion. Dedupe settled donations by stable transaction ID as well as event ID, handle multiple partial and full refunds/disputes and out-of-order or repeated deliveries, and ensure campaign scope/amount units are correct. Historical receipts require a separate authenticated export/backfill. Never credit the inbox blindly: a refund row is not a donation.
-
-The inbox is not the member dashboard. It stores only allowlisted canonical event/transaction/campaign identifiers, event type, USD cents and UTC timestamps. No raw payload, donor/contact identity, bank/card data, email, or payment instrument details are stored or echoed. Exact event retries are idempotent under a script lock; conflicting retries fail. Multiple different event IDs for one transaction remain separate event records pending reconciliation: they must never be summed as distinct receipts. Live original dashboard, viewer, Donations sheet, Settings sheet, and their read-only bridge remain unchanged. Access to the test workbook must be restricted to authorized finance administrators.
-
-### Temporary schema probe (separate from signed staging)
-
-The organizer approved a temporary signature-unverified test only, before NN campaigns are available. [NizamWebhookProbe.gs](./NizamWebhookProbe.gs) is a **standalone** Apps Script project and stores only schema/type information in its own Script Properties. The probe uses a random temporary URL key, expires after 24 hours and caps unique deliveries at five. It never reads or writes any sheet, returns no received data, and neither enables the signed production route nor credits receipts. It does not verify Nizam's signature. Unknown labels and sensitive subtrees are omitted; actual donor/financial data values and transaction identifiers are never stored. The probe may need a vendor-provided schema because it intentionally omits unknown keys. After a test, remove the Nizam webhook and run `stopNizamProbe`; the owner can delete the `YM_NIZAM_PROBE_DELIVERY_*` properties. Do not use this diagnostic endpoint as production infrastructure.
-
-### Organizer-selected same-project probe
-
-The organizer has explicitly selected the existing fundraising Apps Script project, rather than the standalone project. Use [NizamWebhook.gs](./NizamWebhook.gs) instead of the standalone probe. Keep the existing five files and add the single route guard at the start of the existing `PublicDashboardApi.gs` `doPost(e)` (see file header). Never add a second doGet/doPost. All helper functions are private to the Apps Script server. Run `setupNizamProbe_` only from the editor (not a webpage), which changes only namespaced probe properties, and create a new deployment from the **same** project to avoid changing the active dashboard deployment. Nizam webhook URL: new deployment's `/exec?nizamProbe=1&key=<temporary key>`. Keep key private; project owners can find it in Project Settings → Script Properties. Scope the webhook to transaction succeeded/refunded only; have the organizer authorize before registration. After testing, revoke the key, remove the temporary Nizam webhook, and archive the test deployment. Do not connect the probe to live receipt credits. Existing API requests without the probe selector still undergo their original token checks. Production webhook signature verification remains required before ledger promotion.
-
-### Live Nizam diagnostic findings (2026-12-31)
-
-- The existing **Fundraising Live Tracker Scripts** Google project was updated with private `NizamWebhook.gs` helpers and a single exact `/exec/nizam-probe` branch in its original public API handler, preserving the rest of the actual deployed-source bridge. Owner checks were added before `recordDonation`, `setupFundraisingDashboard`, and `configureGameDashboard`. The check requires the actual active user's email to match the configured administrator (default the current YM account); blank/unavailable identities fail closed. It is not based on the effective/deployment user. The editor-only smoke test passed owner identity, route, redaction and duplicate checks; temporary public smoke-test functions were removed. A separate version 4 web app deployment **from the same project** was created as Execute as Me / Anyone (distinct from Anyone with Google account). Existing live dashboard deployments were not replaced; older versions do not yet include the new guards. No ledger changes.
-- A Nizam webhook named **YM Fundraising - Schema Test** was registered for `transaction.succeeded` and `transaction.refunded` only. Nizam's synthetic Send test requests for both events returned HTTP 401; the Apps Script probe count remained zero after the first test. The webhook was subsequently paused, confirmed by its Paused status and Resume action. The Google deployment options confirm the anonymous Anyone option, not the signed-in-account-only option. The cause of HTTP 401 is not established. Do not resume live delivery until a real end-to-end synthetic test succeeds. The temporary key expires after 24 hours; it is neither a live API secret nor proof of signature verification.
-- Nizam's Event deliveries UI provided two explicitly synthetic request fixtures (event IDs prefixed `de_test_`). No raw payload, credentials, donor details, or real transaction values were copied into the repository. Their shared structural findings:
-  - The envelope has `id`, `type` (the exact event name), `object`, `created`, `api_version`, `organization`, and `data.object`.
-  - `data.object.id` identifies the transaction; `data.object.lines[]` permits multiple donation lines for one transaction. Each line has an `id`, `campaign` with `id`, `code`, `name`, and `amounts` with numeric `amount`, `covered_fee`, `grand_total`, `fair_market_value` and string `currency`. Map the stable **line campaign ID** to NN, not just the order or a display name. Multiple lines can belong to different campaigns; do not duplicate the order-level amount per line.
-  - Order-level `amounts` has the same field names. Order object `settled` also has numeric `net_total`, `platform_fee`, `processing_fee`, and string `exchange_rate`; `payment_method.type` is a string. Amount units, currency conversion, fees and gross-vs-net fundraising policy still require confirmation. The synthetic refunded fixture had an empty `refunds` array and null `refund_status`; it is insufficient to infer partial/full refund semantics.
-- Next: solve the anonymous webhook transport (or use a supported standalone HTTPS backend on the YM app host), obtain official Nizam signature contract and confirm financial semantics, replay/retry policy, and production campaign IDs. The signature-verification staging boundary remains fail-closed. Never accept unsigned real fundraising credit from an unverified HTTP request. The temporary test webhook should stay paused until the next approved test, and be retired after diagnosis.
-
-### Verified transport and Eastern Time (2026-12-31)
-
-- The earlier 401 results are superseded by the successful tests on version 5 of the **same test deployment**. Nizam's Ping diagnostic explicitly reported that the remote host redirected and redirects are not followed. The probe now uses a query selector and static HTML acknowledgment instead of ContentService JSON; the original read API and live deployments were preserved.
-- With the webhook still paused, Nizam's synthetic `transaction.succeeded` (02:24:55 EST) and `transaction.refunded` (02:27:20 EST) each returned HTTP 200. The owner's Script Properties confirmed two captures, matching event types and schema-only records. No donations, campaign configurations, or financial entries were created or modified.
-- The actual refund test envelope also contains refund-specific line amounts (including `refund_line_grand_total` and `refund_grand_total`); official units, line-to-original-transaction references and cumulative/refund semantics remain unverified. The probe refuses non-test IDs, expires automatically, and is not a production webhook. Leave it paused and retire it after the diagnostic; no production signature bypass is enabled.
-- Existing Apps Script project timezone was changed from Chicago to **America/New_York** and verified after reload. The YM app's dashboard timestamp, daily recap dismissal boundary, recap range labels, and snapshot timestamp/file date use Eastern Time, including daylight saving. The rolling 24-hour window remains based on absolute timestamps. A previous local-calendar daily recap flag may reset once after rollout. Older deployed dashboard versions have not been replaced.
-- Remaining: obtain Nizam's official signing contract, amount/refund semantics and production campaign IDs; implement the fail-closed verifier on a supported server endpoint and reconcile verified, deduplicated donation lines into the ledger.
+The removed Apps Script integration is still accessible in Git history.
+No existing external project, spreadsheet, or active deployment was deleted.

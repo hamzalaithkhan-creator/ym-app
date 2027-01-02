@@ -829,7 +829,7 @@ body::before{background:linear-gradient(180deg,rgba(10,24,52,.30),rgba(7,16,34,.
             <div class="ring-label">of goal</div>
           </div>
         </div>
-        <div class="remaining" id="remaining">Set goal in Settings</div>
+        <div class="remaining" id="remaining">Set fundraising goal</div>
       </div>
       <div id="donationToast" class="donation-toast" role="status" aria-atomic="true" hidden><span id="donationLabel" class="toast-label" hidden></span><span id="delta" class="toast-amount"></span><span id="donationGroups" class="toast-groups"></span></div>
     </section>
@@ -895,7 +895,7 @@ body::before{background:linear-gradient(180deg,rgba(10,24,52,.30),rgba(7,16,34,.
       <p class="recap-alert" id="recapWarning" hidden></p>
       <div class="recap-hero" aria-label="Fundraising results over the last 24 hours">
         <div class="recap-metric">
-          <div class="recap-label">Raised in 24 hours</div>
+          <div class="recap-label">Net raised in 24 hours</div>
           <strong class="recap-gain" id="recapRaised">—</strong>
         </div>
         <div class="recap-metric">
@@ -913,14 +913,14 @@ body::before{background:linear-gradient(180deg,rgba(10,24,52,.30),rgba(7,16,34,.
       <div class="recap-sections">
         <section class="recap-section" aria-label="NeighborNet updates">
           <h2 class="recap-section-title">NN updates</h2>
-          <div class="recap-column-head"><span>NeighborNet</span><span>24h raised</span><span>Rank change</span></div>
+          <div class="recap-column-head"><span>NeighborNet</span><span>24h net raised</span><span>Rank change</span></div>
           <div id="recapNnRows"></div>
           <div id="recapNnExtra" hidden></div>
           <button class="recap-more" id="recapNnMore" type="button" aria-expanded="false" aria-controls="recapNnExtra" hidden></button>
         </section>
         <section class="recap-section" aria-label="Subregional updates">
           <h2 class="recap-section-title">Subregional updates</h2>
-          <div class="recap-column-head"><span>Subregion</span><span>24h raised</span><span>Rank change</span></div>
+          <div class="recap-column-head"><span>Subregion</span><span>24h net raised</span><span>Rank change</span></div>
           <div id="recapSrRows"></div>
           <div id="recapSrExtra" hidden></div>
           <button class="recap-more" id="recapSrMore" type="button" aria-expanded="false" aria-controls="recapSrExtra" hidden></button>
@@ -998,15 +998,17 @@ const ymDailyRecap=(()=>{
  }
  function rankRow(item,historyAvailable){
   const rankClass=item.rank===1?' gold':item.rank===2?' silver':item.rank===3?' bronze':'';
-  const increased=historyAvailable&&(item.previousRank===null||item.previousRank>item.rank);
-  const decreased=historyAvailable&&item.previousRank!==null&&item.previousRank<item.rank;
+  const increased=historyAvailable&&item.rank!==null&&(item.previousRank===null||item.previousRank>item.rank);
+  const decreased=historyAvailable&&item.previousRank!==null&&(item.rank===null||item.previousRank<item.rank);
   const row=el('div','recap-row'+(increased?' hot':''));
   const name=el('div','recap-name');
-  name.append(el('span','recap-rank'+rankClass,String(item.rank)),el('span','',item.name));
+  name.append(el('span','recap-rank'+rankClass,item.rank===null?'—':String(item.rank)),el('span','',item.name));
   const amount=el('span','recap-amount',(item.raised>0?'+':'')+money.format(item.raised));
   const movement=el('span','recap-movement'+(increased?' up':decreased?' down':''));
   if(!historyAvailable){
    movement.textContent='Unavailable';movement.setAttribute('aria-label','Historical rank unavailable');
+  }else if(item.rank===null){
+   movement.textContent='#'+item.previousRank+' → Unranked ↓';
   }else if(item.previousRank===null){
    movement.textContent='New → #'+item.rank;
   }else{
@@ -1035,7 +1037,7 @@ const ymDailyRecap=(()=>{
   text('recapRange',dateFormat.format(new Date(data.start))+' – '+dateFormat.format(new Date(data.end)));
   text('recapRaised',(data.raised>0?'+':'')+money.format(data.raised));
   text('recapCount',number.format(data.count));
-  $('recapEmpty').hidden=data.count!==0;
+  $('recapEmpty').hidden=data.count!==0||data.raised!==0;
   if(data.undatedCount){
    $('recapWarning').hidden=false;
    text('recapWarning',number.format(data.undatedCount)+' positive receipt'+(data.undatedCount===1?' has':'s have')+' a missing, invalid or future date. The 24-hour amounts are dated receipts only; historic rank and goal comparisons are unavailable.');
@@ -1045,9 +1047,9 @@ const ymDailyRecap=(()=>{
    current=100*data.currentTotal/data.goal;
    prior=historyAvailable?100*data.previousTotal/data.goal:0;
    text('recapGoalProgress',historyAvailable?pct(prior)+' → '+pct(current):pct(current));
-   text('recapGoalChange',historyAvailable?'+'+percentFormat.format(Math.max(0,current-prior))+' percentage points':'Prior progress unavailable');
+   text('recapGoalChange',historyAvailable?(current>=prior?'+':'')+percentFormat.format(current-prior)+' percentage points':'Prior progress unavailable');
   }else{
-   text('recapGoalProgress','Goal not set');text('recapGoalChange','Set a goal in Settings');
+   text('recapGoalProgress','Goal not set');text('recapGoalChange','Set a fundraising goal');
   }
   $('recapGoalFill').style.width=clamp(current)+'%';
   $('recapPriorFill').style.width=current>0&&historyAvailable?clamp(clamp(prior)/clamp(current)*100)+'%':'0%';
@@ -1351,7 +1353,7 @@ function renderDonationEvents(data,total){
   donationQueue.push(...newlyAdded.map(e=>({...e,kind:'new'})));
  }else if(total>prevTotal){
   donationQueue.push({kind:'total',amount:(Math.round(total*100)-Math.round(prevTotal*100))/100,
-    message:supported?'Net increase in confirmed receipts':'Donation details not available; update the Apps Script helper'});
+    message:supported?'Net increase in confirmed receipts':'Donation details not available'});
  }
  // Classification can happen after the bank/email import. Update the current
  // card in place and announce recently classified pending rows once, without
@@ -1563,7 +1565,7 @@ function render(data){
  if(prevTotal===null){$('total').textContent=headlineCurrency.format(total);anims.set($('total'),{value:total,raf:0});}
  else animateNumber($('total'),total,headlineCurrency,900);
  setText('goal',goal>0?amount(goal):'SET GOAL');
- setText('remaining',goal>0?(total>goal?amount(total-goal)+' above goal':total===goal?'Goal achieved':amount(goal-total)+' to go'):'Enter a goal in Settings');
+ setText('remaining',goal>0?(total>goal?amount(total-goal)+' above goal':total===goal?'Goal achieved':amount(goal-total)+' to go'):'Fundraising goal not set');
  setText('percent',percent(data.progress));
  setProgress('mainTrack','mainFill',data.progress);
  $('overallRing').style.setProperty('--ring-progress',Math.min(100,Math.max(0,safe(data.progress)*100))+'%');
@@ -1585,7 +1587,7 @@ function render(data){
  setText('updated',Number.isNaN(d.getTime())?'':d.toLocaleTimeString('en-US',{timeZone:YM_FUNDRAISING_TZ,hour:'numeric',minute:'2-digit',second:'2-digit',timeZoneName:'short'}));
  if(actualApp){
   $('status').className='live';setText('statusText','LIVE');
-  setText('syncMessage','Syncs with Google Sheets every 10 seconds');
+  setText('syncMessage','Syncs with YM fundraising every 10 seconds');
  }else{
   $('status').className='live demo';setText('statusText','DEMO PREVIEW');
   setText('syncMessage','Illustrative data · no live donations');
@@ -1598,14 +1600,14 @@ function fail(err){
  $('status').className='live offline';setText('statusText','RECONNECTING');
  setText('syncMessage','Refresh failed. Retrying in 15 seconds.');
  if(!regionLoaded)regionMessage('unavailable','Unable to load the standings. Retrying automatically.');
- showAlert(err&&err.message?err.message:'Unable to read Google Sheets.');
+ showAlert(err&&err.message?err.message:'Unable to load live fundraising data.');
  timer=setTimeout(poll,15000);
 }
 function poll(){
  clearTimeout(timer);
  fetch('/api/fundraising/summary/',{cache:'no-store'}).then(async response=>{
   const result=await response.json();
-  if(!response.ok||!result.ok)throw new Error(result.message||'Unable to read Google Sheets.');
+  if(!response.ok||!result.ok)throw new Error(result.message||'Unable to load live fundraising data.');
   return result.data;
  }).then(data=>{
   try{render(data);timer=setTimeout(poll,10000);}catch(e){fail(e);}

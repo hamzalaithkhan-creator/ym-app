@@ -5,7 +5,7 @@ import { isFundraisingDemo, isOpenFundraisingPath, fundraisingConfig } from './c
 describe('fundraising access settings', () => {
   it('keeps public access and demo disabled by default', () => {
     expect(isOpenFundraisingPath('/fundraising/', {})).toBe(false)
-    expect(fundraisingConfig({})).toEqual({ demo: false, url: '', secret: '' })
+    expect(fundraisingConfig({})).toEqual({ demo: false, enabled: false })
   })
 
   it('opens only the exact campaign paths, never the rest of YM', () => {

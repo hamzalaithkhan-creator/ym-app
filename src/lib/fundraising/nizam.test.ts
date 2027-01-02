@@ -1,160 +1,88 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs'
-import { runInNewContext } from 'node:vm'
 import { describe, expect, it, vi } from 'vitest'
-
-import { isNizamWebhookRequest } from './config'
+import { createHmac } from 'node:crypto'
 import { handleNizamWebhook, nizamConfig } from './nizam'
-import type { NizamEvent, NizamVerifier } from './nizam'
+import type { NizamLine, NizamVerifier } from './nizam'
+import { isNizamWebhookRequest } from './config'
+import { handleNizamProbe } from './nizam-probe'
 
-const event: NizamEvent = {
-  eventId: 'evt-fixture-1',
-  transactionId: 'txn-fixture-1',
-  campaignId: 'campaign-test',
-  type: 'transaction.succeeded',
-  amountCents: 15000,
-  currency: 'USD',
-  occurredAt: '2026-12-30T12:00:00.000Z',
+const enabled = {enabled:true}
+const url='https://ym.example/api/fundraising/nizam/webhook'
+const body='{"synthetic":"bytes"}'
+const request = (headers:Record<string,string>={}) => new Request(url,{method:'POST',headers:{'content-type':'application/json',...headers},body})
+const line: NizamLine = {
+  eventId:'de_fixture',transactionId:'order-1',campaignId:'campaign-1',type:'transaction.succeeded',
+  amountCents:50000,currency:'USD',occurredAt:'2026-12-31T12:00:00.000Z',lineId:'line-1',operationId:'settlement-1',
 }
-const secret = 'mock-only-inbox-test-secret-at-least-32'
-const config = nizamConfig({
-  YM_NIZAM_WEBHOOK_ENABLED: 'true',
-  YM_NIZAM_INBOX_URL: 'https://script.google.com/macros/s/fixture/exec',
-  YM_NIZAM_INBOX_SECRET: secret,
-  YM_NIZAM_CAMPAIGN_IDS: '["campaign-test"]',
-})
-const request = (body = '{"synthetic":true}') => new Request('https://example.test/api/fundraising/nizam/webhook/', {
-  method: 'POST', headers: { 'Content-Type': 'application/json' }, body,
-})
-const verified = (value: unknown): NizamVerifier => async () => ({ status: 'verified', event: value })
+const verify = (event: unknown): NizamVerifier => async () => ({status:'verified',event})
 
-describe('Nizam staging receiver boundary', () => {
-  it('cannot be enabled without a verified vendor adapter or allowlisted campaigns', async () => {
-    const fetcher = vi.fn()
-    expect((await handleNizamWebhook(request(), config, null, fetcher)).status).toBe(503)
-    expect((await handleNizamWebhook(request(), { ...config, campaignIds: new Set() }, verified(event), fetcher)).status).toBe(503)
-    expect(nizamConfig({ YM_NIZAM_WEBHOOK_ENABLED: 'true', YM_FUNDRAISING_DEMO: 'true' }).enabled).toBe(false)
-    expect(nizamConfig({ YM_NIZAM_CAMPAIGN_IDS: 'invalid' }).campaignIds.size).toBe(0)
-    expect(fetcher).not.toHaveBeenCalled()
+describe('Nizam direct database webhook',()=>{
+  it('requires explicit enablement and a real verifier before any reads or writes',async()=>{
+    const writer=vi.fn(), verifier=vi.fn()
+    expect(nizamConfig({YM_NIZAM_WEBHOOK_ENABLED:'true'}).enabled).toBe(false)
+    expect((await handleNizamWebhook(request(),enabled,null,writer)).status).toBe(503)
+    expect((await handleNizamWebhook(request(),{enabled:false},verifier,writer)).status).toBe(503)
+    expect(writer).not.toHaveBeenCalled()
+    expect(verifier).not.toHaveBeenCalled()
   })
-
-  it('only exempts the exact enabled machine-to-machine POST route, never the dashboard or other routes', () => {
-    const env = { YM_NIZAM_WEBHOOK_ENABLED: 'true' }
-    expect(isNizamWebhookRequest('/api/fundraising/nizam/webhook/', 'POST', env)).toBe(true)
-    expect(isNizamWebhookRequest('/api/fundraising/nizam/webhook/', 'GET', env)).toBe(false)
-    expect(isNizamWebhookRequest('/api/fundraising/nizam/webhook/', 'POST', {})).toBe(false)
-    expect(isNizamWebhookRequest('/api/fundraising/nizam/webhook/other/', 'POST', env)).toBe(false)
-    expect(isNizamWebhookRequest('/finance/', 'POST', env)).toBe(false)
+  it('only exempts the two exact configured POST paths from app login',()=>{
+    const env={YM_NIZAM_WEBHOOK_ENABLED:'true',YM_NIZAM_PROBE_ENABLED:'true'}
+    expect(isNizamWebhookRequest('/api/fundraising/nizam/webhook/','POST',env)).toBe(true)
+    expect(isNizamWebhookRequest('/api/fundraising/nizam/probe/','POST',env)).toBe(true)
+    for(const path of ['/api/fundraising/nizam/webhook/anything','/finance','/api/fundraising/summary']) {
+      expect(isNizamWebhookRequest(path,'POST',env)).toBe(false)
+    }
+    expect(isNizamWebhookRequest('/api/fundraising/nizam/probe','GET',env)).toBe(false)
+    expect(isNizamWebhookRequest('/api/fundraising/nizam/webhook','POST',{})).toBe(false)
   })
-
-  it('rejects invalid signatures, malformed events, oversized bodies, and unrelated campaigns before forwarding', async () => {
-    const fetcher = vi.fn()
-    const invalid: NizamVerifier = async () => ({ status: 'invalid-signature' })
-    expect((await handleNizamWebhook(request(), config, invalid, fetcher)).status).toBe(401)
-    expect((await handleNizamWebhook(request(), config, verified({ ...event, amountCents: -100 }), fetcher)).status).toBe(400)
-    expect((await handleNizamWebhook(request(), config, verified({ ...event, eventId: '=formula()' }), fetcher)).status).toBe(400)
-    expect((await handleNizamWebhook(request('a'.repeat(128 * 1024 + 1)), config, verified(event), fetcher)).status).toBe(413)
-    expect((await handleNizamWebhook(request(), config, verified({ ...event, campaignId: 'unrelated-program' }), fetcher)).status).toBe(200)
-    expect(fetcher).not.toHaveBeenCalled()
+  it('authenticates original bytes and sends only canonical donation lines to the database',async()=>{
+    const writer=vi.fn(async()=>({inserted:2}))
+    const verifier:NizamVerifier=async(raw,headers)=>{
+      expect(Buffer.from(raw).toString()).toBe(body)
+      expect(headers.get('x-test-signature')).toBe('example')
+      return {status:'verified',event:[{...line,donor:'never store'}, {...line,lineId:'line-2',campaignId:'campaign-2'}]}
+    }
+    expect((await handleNizamWebhook(request({'x-test-signature':'example'}),enabled,verifier,writer)).status).toBe(200)
+    expect(writer).toHaveBeenCalledWith([line,{...line,lineId:'line-2',campaignId:'campaign-2'}])
   })
-
-  it('passes exact raw bytes to the verifier, forwards canonical fields only, and never sends secret on redirect', async () => {
-    const raw = '{ "fixture": true, "unrelated": "private" }'
-    // This is an injected mock verifier, NOT a Nizam signing implementation.
-    const verifier = vi.fn<NizamVerifier>(async (bytes: Uint8Array) => {
-      expect(new TextDecoder().decode(bytes)).toBe(raw)
-      return { status: 'verified', event: { ...event, donorEmail: 'never-forward', paymentReference: 'never-forward' } }
-    })
-    const fetcher = vi.fn<typeof fetch>()
-      .mockResolvedValueOnce(new Response(null, { status: 302, headers: { location: 'https://script.googleusercontent.com/macros/echo?fixture=1' } }))
-      .mockResolvedValueOnce(Response.json({ ok: true, data: { status: 'staged' } }))
-    expect((await handleNizamWebhook(request(raw), config, verifier, fetcher)).status).toBe(200)
-    expect(JSON.parse(String(fetcher.mock.calls[0][1]?.body))).toEqual({ token: secret, action: 'stageNizamEvent', event })
-    expect(fetcher.mock.calls[1][1]).toMatchObject({ method: 'GET' })
-    expect(fetcher.mock.calls[1][1]?.body).toBeUndefined()
-    expect(JSON.stringify(fetcher.mock.calls[1])).not.toContain(secret)
+  it('test, ignored, unsigned, malformed, mixed batches and oversize requests never write',async()=>{
+    const writer=vi.fn()
+    expect((await handleNizamWebhook(request(),enabled,verify([{...line,eventId:'de_test_123'}]),writer)).status).toBe(200)
+    expect((await handleNizamWebhook(request(),enabled,async()=>({status:'ignored'}),writer)).status).toBe(200)
+    expect((await handleNizamWebhook(request(),enabled,async()=>({status:'invalid-signature'}),writer)).status).toBe(401)
+    for(const event of [line,[{...line,amountCents:1.01}],[{...line,currency:'EUR'}],[line,{...line,eventId:'different'}],[{...line,lineId:null}]]){
+      expect((await handleNizamWebhook(request(),enabled,verify(event),writer)).status).toBe(400)
+    }
+    expect((await handleNizamWebhook(request({'content-length':'135000'}),enabled,verify([line]),writer)).status).toBe(413)
+    expect(writer).not.toHaveBeenCalled()
   })
-
-  it('acknowledges staged retries but returns 502 on failed or unexpected upstream redirect', async () => {
-    const duplicate = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ ok: true, data: { status: 'duplicate' } }))
-    expect(await (await handleNizamWebhook(request(), config, verified(event), duplicate)).json()).toEqual({ ok: true, message: 'Already staged.' })
-    const unsafe = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 302, headers: { location: 'https://unexpected.test/' } }))
-    expect((await handleNizamWebhook(request(), config, verified(event), unsafe)).status).toBe(502)
-    expect(unsafe).toHaveBeenCalledOnce()
-    const unavailable = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ ok: false }))
-    expect((await handleNizamWebhook(request(), config, verified(event), unavailable)).status).toBe(502)
+  it('returns a retryable failure without leaking the database error',async()=>{
+    const response=await handleNizamWebhook(request(),enabled,verify([line]),async()=>{throw new Error('sensitive detail')})
+    expect(response.status).toBe(502)
+    expect(await response.text()).not.toContain('sensitive detail')
   })
 })
 
-const script = readFileSync('docs/integrations/fundraising/NizamInbox.gs', 'utf8')
-function sheetRuntime(liveWorkbook = false) {
-  const data: unknown[][] = [['Event ID', 'Transaction ID', 'Campaign ID', 'Event type', 'Amount (USD cents)', 'Currency', 'Occurred at (UTC)', 'Staged at (UTC)']]
-  const getRange = (row: number, col: number, height: number, width: number) => ({
-    getValues: () => data.slice(row - 1, row - 1 + height).map(r => r.slice(col - 1, col - 1 + width)),
-    setNumberFormat: vi.fn(),
-    setValues: (values: unknown[][]) => { data[row - 1] = values[0].slice() },
-    createTextFinder: (text: string) => {
-      const finder = {
-        matchCase: () => finder, matchEntireCell: () => finder, useRegularExpression: () => finder,
-        findAll: () => data.map((r, i) => ({ r, i })).filter(({ r, i }) => i > 0 && r[col - 1] === text)
-          .map(({ i }) => ({ getRow: () => i + 1 })),
-      }
-      return finder
-    },
+describe('isolated Nizam signature probe',()=>{
+  const secret='whsec_'+Buffer.from('fixture-secret-no-real-credential').toString('base64')
+  const token='a-local-test-token-32-characters-long'
+  const env={YM_NIZAM_PROBE_ENABLED:'true',YM_NIZAM_PROBE_EXPIRES_AT:new Date(Date.now()+60000).toISOString(),YM_NIZAM_PROBE_TOKEN:token,YM_NIZAM_PROBE_SECRET:secret}
+  const raw=JSON.stringify({id:'de_test_demo',type:'transaction.succeeded',donor:'private sample'})
+  const probe=(key=token,body=raw,headers:Record<string,string>={})=>new Request('https://ym.example/api/fundraising/nizam/probe?key='+key,{method:'POST',headers:{'content-type':'application/json',...headers},body})
+  it('finds a standard-webhooks candidate on exact bytes, without returning secret or donor fields',async()=>{
+    const signature=createHmac('sha256',Buffer.from(secret.slice(6),'base64')).update('msg_1.1700000000.'+raw).digest('base64')
+    const result=await handleNizamProbe(probe(token,raw,{'webhook-id':'msg_1','webhook-timestamp':'1700000000','webhook-signature':'v1,'+signature}),env)
+    expect(result.status).toBe(200)
+    const data=await result.json()
+    expect(data.matches).toContain('webhook:id.timestamp.body/v1/base64;key=decoded-prefixed-base64')
+    expect(JSON.stringify(data)).not.toContain(signature)
+    expect(JSON.stringify(data)).not.toContain('private sample')
+    expect(data.diagnosticOnly).toBe(true)
   })
-  const sheet = { getLastRow: () => data.length, getRange }
-  const getSheetByName = vi.fn((name: string) => name === 'Nizam Inbox' || (liveWorkbook && name === 'Donations') ? sheet : null)
-  const openById = vi.fn(() => ({ getSheetByName }))
-  const releaseLock = vi.fn(), waitLock = vi.fn()
-  const props = new Map([
-    ['YM_NIZAM_INBOX_SECRET', secret], ['YM_NIZAM_INBOX_SPREADSHEET_ID', 'test-workbook'],
-    ['YM_NIZAM_INBOX_CAMPAIGNS', '["campaign-test"]'],
-  ])
-  const runtime = {
-    SpreadsheetApp: { openById, flush: vi.fn() },
-    PropertiesService: { getScriptProperties: () => ({ getProperty: (key: string) => props.get(key) }) },
-    LockService: { getScriptLock: () => ({ waitLock, releaseLock }) },
-    ContentService: { MimeType: { JSON: 'json' }, createTextOutput: (value: string) => ({ setMimeType: () => value }) },
-  }
-  const invoke = runInNewContext(script + '\n doPost;', runtime) as (e: { postData: { contents: string } }) => string
-  return {
-    data, openById, releaseLock, waitLock,
-    call: (value: unknown, token = secret) =>
-      JSON.parse(invoke({ postData: { contents: JSON.stringify({ token, action: 'stageNizamEvent', event: value }) } })),
-  }
-}
-
-describe('isolated Apps Script Nizam inbox', () => {
-  it('stages an authenticated allowed event once, retaining an exact duplicate without crediting the ledger', () => {
-    const inbox = sheetRuntime()
-    expect(inbox.call({ ...event, donorName: 'not stored' })).toEqual({ ok: true, data: { status: 'staged' } })
-    expect(inbox.call(event)).toEqual({ ok: true, data: { status: 'duplicate' } })
-    expect(inbox.data).toHaveLength(2)
-    expect(inbox.data[1].slice(0, 7)).toEqual([event.eventId, event.transactionId, event.campaignId, event.type, event.amountCents, event.currency, event.occurredAt])
-    expect(JSON.stringify(inbox.data)).not.toContain('not stored')
-    expect(inbox.waitLock).toHaveBeenCalledTimes(2)
-    expect(inbox.releaseLock).toHaveBeenCalledTimes(2)
-    expect(inbox.call({ ...event, amountCents: 500 }).ok).toBe(false)
-    expect(inbox.data).toHaveLength(2)
-  })
-
-  it('stores refund events separately for later reconciliation, not as donations', () => {
-    const inbox = sheetRuntime()
-    expect(inbox.call(event).ok).toBe(true)
-    expect(inbox.call({ ...event, eventId: 'evt-refund', type: 'transaction.refunded', amountCents: 1000 }).ok).toBe(true)
-    expect(inbox.data[2][3]).toBe('transaction.refunded')
-    expect(inbox.data[2][4]).toBe(1000)
-  })
-
-  it('rejects unauthorized tokens, non-allowlisted campaigns, malformed IDs, and live workbooks', () => {
-    const inbox = sheetRuntime()
-    expect(inbox.call(event, 'wrong').ok).toBe(false)
-    expect(inbox.call({ ...event, campaignId: 'another-campaign' }).ok).toBe(false)
-    expect(inbox.call({ ...event, transactionId: '=malicious' }).ok).toBe(false)
-    expect(inbox.openById).not.toHaveBeenCalled()
-    const live = sheetRuntime(true)
-    expect(live.call(event).ok).toBe(false)
-    expect(live.data).toHaveLength(1)
-    expect(live.releaseLock).toHaveBeenCalledOnce()
+  it('expires, requires token, and rejects all non-synthetic events',async()=>{
+    expect((await handleNizamProbe(probe('wrong'),env)).status).toBe(404)
+    expect((await handleNizamProbe(probe(),{...env,YM_NIZAM_PROBE_EXPIRES_AT:'2020-01-01T00:00:00Z'})).status).toBe(404)
+    expect((await handleNizamProbe(probe(token,raw.replace('de_test_demo','de_real_demo')),env)).status).toBe(400)
+    expect((await (await handleNizamProbe(probe(),env)).json()).matches).toEqual([])
   })
 })
